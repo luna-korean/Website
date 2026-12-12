@@ -1,5 +1,5 @@
 // ============================================================
-// Service Worker — النسخة v11 — صفحة رئيسية جديدة ودرس ابدأ التعلم
+// Service Worker — النسخة النهائية v10
 // ============================================================
 // الإصلاحات عن v9:
 // 1. تصحيح المسار الأساسي (BASE) من '/My-Korean-app/' إلى '/Website/'
@@ -21,7 +21,7 @@
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v11';
+const CACHE_NAME = 'korean-app-v10';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
@@ -41,9 +41,6 @@ const LOCAL_ASSETS = [
   BASE + 'icon-512.png',
   BASE + 'chat.html',
   BASE + 'privacy-policy.html',
-  BASE + 'about.html',
-  BASE + 'contact.html',
-  BASE + 'terms.html',
   BASE + 'reading-menu.html',
   BASE + 'reading-system.html',
   BASE + 'reading-data.js',
