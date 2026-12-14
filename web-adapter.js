@@ -383,10 +383,10 @@ window.addEventListener('load', function(){
 
     if(sessionStorage.getItem('openStories')==='true'){
         sessionStorage.removeItem('openStories');
-        setTimeout(switchToStoriesScreen,400);
+        switchToStoriesScreen();
     } else if(window.location.search.includes('go=stories')){
         history.replaceState(null,'',window.location.pathname);
-        setTimeout(switchToStoriesScreen,400);
+        switchToStoriesScreen();
     }
     console.log('✅ web-adapter v3 ready');
 });
