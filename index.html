@@ -25,6 +25,20 @@
 
     <meta name="google-site-verification" content="rhHsWt1-tApqxAp8GU1eQy5aRz-6yWkX5qdB76vFEYE" />
     
+<style id="two-cols">
+@media (max-width:700px){
+#home-screen .lessons-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#home-screen .lesson-card{padding:12px!important;min-width:0;display:flex;flex-direction:column}
+#home-screen .lesson-card h3{font-size:16px!important}
+#home-screen .lesson-card p{font-size:12px!important;line-height:1.6;flex:1}
+#home-screen .lesson-btn{width:100%;padding-inline:4px!important}
+}
+@media (max-width:700px){
+#home-screen .stories-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#home-screen .story-preview-card{flex-direction:column;justify-content:center;text-align:center;padding:12px 8px!important;gap:6px;min-width:0}
+#home-screen .story-preview-card .spc-arrow{display:none}
+}
+</style>
 </head>
 <body>
 
@@ -83,7 +97,7 @@
             <div class="hero-banner">
                 <div class="hero-content">
                     <div class="hero-badge"><i class="fa-solid fa-earth-asia"></i> Korean Learning</div>
-                    <h1 class="hero-title" id="heroGreeting">أهلاً بعودتك! 🌸</h1>
+                    <h1 class="hero-title" id="heroGreeting">تعلّم الكورية من الصفر 🌸</h1>
                     <p class="hero-quote" id="dailyQuote">الألف ميل يبدأ بخطوة</p>
                     <div class="hero-stats-row">
                         <div class="hero-mini-stat"><i class="fa-solid fa-fire"></i> <span id="heroStreak">0</span> يوم</div>
@@ -97,6 +111,34 @@
                     <div class="mascot-heart"><i class="fa-solid fa-heart"></i></div>
                 </div>
             </div>
+
+            <!-- Daily Challenge -->
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@800&display=swap">
+            <style>
+            #dcBtn{box-sizing:border-box;position:relative;z-index:1;margin:8px auto 56px;width:min(86vw,420px,80dvh);max-width:100%;aspect-ratio:1/1;border-radius:50%;background:radial-gradient(circle at 50% 36%,#fff0fa 0%,#ffd9f2 45%,#e3aefc 100%);box-shadow:0 24px 50px rgba(150,70,180,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%;color:#5b2a86;font-family:Tajawal,system-ui,sans-serif;text-decoration:none;transition:box-shadow .25s;-webkit-tap-highlight-color:transparent}
+            #dcBtn:hover{box-shadow:0 28px 58px rgba(150,70,180,.45)}
+            #dcBtn:focus-visible{outline:3px solid #8b3fd9;outline-offset:5px}
+            #dcBtn .bunny{width:54%;height:auto;display:block}
+            #dcBtn .ct{font-size:clamp(27px,8.5vw,42px);font-weight:800;line-height:1.3}
+            #dcBtn .arrow{width:clamp(50px,14vw,62px);height:clamp(50px,14vw,62px);border-radius:50%;background:linear-gradient(180deg,#a855f7,#7c3aed);display:grid;place-items:center;box-shadow:0 10px 20px rgba(124,58,237,.4);margin-top:2%}
+            #dcBtn .arrow svg{width:55%;height:55%}
+            #dcBtn.go{animation:dc-dip 2s ease-in-out forwards;pointer-events:none}
+            @keyframes dc-dip{0%{transform:scale(1)}50%{transform:scale(.82)}100%{transform:scale(1)}}
+            </style>
+            <a id="dcBtn" href="daily-challenge.html#start" aria-label="أبدأ تحدي اليوم"><svg class="bunny" viewBox="0 0 240 204" aria-hidden="true"><defs><linearGradient id="dcbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07fe8"></stop><stop offset="1" stop-color="#8b4fd8"></stop></linearGradient></defs><path d="M34 48 C36 58 38 60 48 62 C38 64 36 66 34 76 C32 66 30 64 20 62 C30 60 32 58 34 48 Z" fill="#f48fb1"></path><path d="M52 96 C53 102 54 103 60 104 C54 105 53 106 52 112 C51 106 50 105 44 104 C50 103 51 102 52 96 Z" fill="#f8bbd0"></path><g stroke="#ffc14d" stroke-width="6" stroke-linecap="round"><path d="M190 46 L201 35"></path><path d="M198 66 L213 61"></path><path d="M194 87 L207 90"></path></g><g transform="rotate(-8 94 42)"><ellipse cx="94" cy="42" rx="15" ry="38" fill="#ffffff"></ellipse><ellipse cx="94" cy="46" rx="7.5" ry="27" fill="#ffd0e4"></ellipse></g><g transform="rotate(8 146 42)"><ellipse cx="146" cy="42" rx="15" ry="38" fill="#ffffff"></ellipse><ellipse cx="146" cy="46" rx="7.5" ry="27" fill="#ffd0e4"></ellipse></g><ellipse cx="120" cy="102" rx="55" ry="47" fill="#ffffff"></ellipse><ellipse cx="81" cy="120" rx="12" ry="7.5" fill="#ffc2dd"></ellipse><ellipse cx="159" cy="120" rx="12" ry="7.5" fill="#ffc2dd"></ellipse><circle cx="100" cy="107" r="5.5" fill="#3a225d"></circle><circle cx="140" cy="107" r="5.5" fill="#3a225d"></circle><circle cx="102" cy="105" r="1.8" fill="#ffffff"></circle><circle cx="142" cy="105" r="1.8" fill="#ffffff"></circle><ellipse cx="120" cy="115" rx="4.5" ry="3.2" fill="#f48fb1"></ellipse><path d="M111 121 Q115.5 125.5 120 121 Q124.5 125.5 129 121" fill="none" stroke="#3a225d" stroke-width="2.4" stroke-linecap="round"></path><ellipse cx="49" cy="192" rx="14" ry="8.5" fill="#ffffff"></ellipse><ellipse cx="191" cy="192" rx="14" ry="8.5" fill="#ffffff"></ellipse><path d="M58 144 Q89 131 120 144 Q151 131 182 144 L182 190 Q151 177 120 190 Q89 177 58 190 Z" fill="url(#dcbk)"></path><path d="M64 141 Q92 130 120 141 Q148 130 176 141 L176 147 Q148 136 120 147 Q92 136 64 147 Z" fill="#ffffff"></path><path d="M120 147 L120 190" stroke="#7b3fbf" stroke-width="3.5" stroke-linecap="round"></path><ellipse cx="79" cy="140" rx="13" ry="9.5" fill="#ffffff"></ellipse><ellipse cx="161" cy="140" rx="13" ry="9.5" fill="#ffffff"></ellipse><g stroke="#e3c8f2" stroke-width="2" stroke-linecap="round"><path d="M74 135 L74 141"></path><path d="M83 135 L83 141"></path><path d="M156 135 L156 141"></path><path d="M165 135 L165 141"></path></g></svg><span class="ct">أبدأ تحدي اليوم</span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 H19"></path><path d="M13.5 5.5 L20 12 L13.5 18.5"></path></svg></span></a>
+            <script>
+            (function(){
+              var btn=document.getElementById("dcBtn");
+              btn.addEventListener("click",function(e){
+                if(e.ctrlKey||e.metaKey||e.shiftKey)return;
+                e.preventDefault();
+                if(btn.classList.contains("go"))return;
+                btn.classList.add("go");
+                setTimeout(function(){window.location.href=btn.getAttribute("href")},2000);
+              });
+              window.addEventListener("pageshow",function(){btn.classList.remove("go")});
+            })();
+            </script>
 
             <!-- Lessons Grid -->
             <div class="section-head">
@@ -438,7 +480,7 @@
             document.getElementById('heroXP').textContent = stored.xp || 0;
             document.getElementById('heroStories').textContent = stored.storiesCompleted || 0;
             const uname = stored.userName || 'متعلم';
-            document.getElementById('heroGreeting').textContent = 'أهلاً بعودتك، ' + uname + '! 🌸';
+            document.getElementById('heroGreeting').textContent = 'تعلّم الكورية من الصفر 🌸';
         }
 
         function loadStoriesPreview() {
