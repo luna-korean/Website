@@ -118,14 +118,17 @@ function stopTimestampCheck(){
 }
 
 function highlightSentencePurple(storyIdx, sentIdx){
-    const container = document.getElementById('storyText' + storyIdx);
+    const containers = document.querySelectorAll('#storyText' + storyIdx);
+    let container = null;
+    containers.forEach(function(c){ if(c.offsetParent !== null) container = c; });
+    if(!container) container = containers[containers.length-1];
     if(!container) return;
     const allKr = container.querySelectorAll('.kr-block');
     const allAr = container.querySelectorAll('.ar-block');
-    allKr.forEach(kr => { kr.style.background = 'transparent'; kr.style.borderRadius = '0'; kr.style.padding = '0'; });
+    allKr.forEach(kr => { kr.style.background = 'transparent'; kr.style.borderRadius = '0'; kr.style.padding = '0'; kr.style.outline='none'; });
     allAr.forEach(ar => { ar.style.opacity = '0.4'; ar.style.fontWeight = '500'; });
     if(allKr[sentIdx]){
-        allKr[sentIdx].style.background = 'rgba(147,112,219,0.25)';
+        allKr[sentIdx].style.background = 'rgba(214,51,132,0.28)';allKr[sentIdx].style.outline='2px solid rgba(214,51,132,0.55)';
         allKr[sentIdx].style.borderRadius = '10px';
         allKr[sentIdx].style.padding = '6px 10px';
     }
