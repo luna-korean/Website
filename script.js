@@ -406,4 +406,8 @@ function applyGirlStoryAudio(){for(var i=10;i<=39;i++){storyAudioFiles[i]='story
 applyGirlStoryAudio();
 window.addEventListener('load',applyGirlStoryAudio);
 var _origToggleAudio=toggleAudio;
-toggleAudio=function(idx){applyGirlStoryAudio();return _origToggleAudio(idx);};
+var _girlTrackTimer=null;
+toggleAudio=function(idx){applyGirlStoryAudio();var r=_origToggleAudio(idx);
+ clearInterval(_girlTrackTimer);
+ if(idx>=10&&idx<=39){_girlTrackTimer=setInterval(function(){if(!isPlaying||activeStoryId!==idx)return;var ct=audioPlayer.currentTime;var ts=GIRL_TS[String(idx)];if(!ts)return;for(var i=0;i<ts.length;i++){if(ct>=ts[i].start&&ct<ts[i].end){highlightSentencePurple(idx,i);break;}}},200);}
+ return r;};
