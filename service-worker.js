@@ -21,7 +21,7 @@
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v21';
+const CACHE_NAME = 'korean-app-v22';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
@@ -37,8 +37,8 @@ const LOCAL_ASSETS = [
   BASE + 'data4.js',
   BASE + 'manifest.json',
   BASE + 'offline.html',
-  BASE + 'icon-192.png',
-  BASE + 'icon-512.png',
+  BASE + 'icon-192-v2.png',
+  BASE + 'icon-512-v2.png',
   BASE + 'chat.html',
   BASE + 'privacy-policy.html',
   BASE + 'reading-menu.html',
