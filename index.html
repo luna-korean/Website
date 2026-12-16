@@ -41,6 +41,17 @@
 </style>
 </head>
 <body>
+<div id="blend-splash" aria-hidden="true"><div class="blend-bg"></div><img class="blend-icon" src="icon-512-v2.png" alt=""></div>
+<style>
+#blend-splash{position:fixed;inset:0;z-index:99999;overflow:hidden;background:#e4c4fb;transition:opacity .6s ease}
+#blend-splash.hide{opacity:0;pointer-events:none}
+.blend-bg{position:absolute;inset:-40px;background:url('icon-512-v2.png') center/cover no-repeat;filter:blur(45px) saturate(1.15);transform:scale(1.15)}
+.blend-icon{position:absolute;top:50%;left:50%;width:min(92vw,560px);aspect-ratio:1;transform:translate(-50%,-50%);-webkit-mask-image:radial-gradient(circle at center,#000 62%,transparent 78%);mask-image:radial-gradient(circle at center,#000 62%,transparent 78%)}
+</style>
+<script>
+(function(){var s=document.getElementById('blend-splash');function hide(){s.classList.add('hide');setTimeout(function(){s.remove()},700)}window.addEventListener('load',function(){setTimeout(hide,900)});setTimeout(hide,3500)})();
+</script>
+
 
     <!-- ===== NAVBAR ===== -->
     <header class="navbar" id="navbar">

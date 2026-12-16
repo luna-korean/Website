@@ -4,7 +4,7 @@
   "description": "تعلم اللغة الكورية بأسلوب ممتع وتفاعلي",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#ffd3eb",
+  "background_color": "#e4c4fb",
   "theme_color": "#ec4899",
   "lang": "ar",
   "dir": "rtl",
