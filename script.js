@@ -5,16 +5,11 @@ let storyPausePosition = {};
 let currentTab = 0;
 
 // ===== تفعيل TTS عند أول نقرة =====
-document.addEventListener('click', function initTTS() {
-    if ('speechSynthesis' in window) {
-        const dummy = new SpeechSynthesisUtterance('');
-        dummy.volume = 0;
-        speechSynthesis.speak(dummy);
-    }
-}, { once: true });
+// Story 0 has no audio file: always use device TTS, never the old broken file.
+if (typeof storyAudioFiles !== 'undefined') storyAudioFiles[0] = null;
 
 function loadVoices(){if('speechSynthesis' in window){storySpeech=window.speechSynthesis;storySpeech.getVoices();return true}return false}
-function speakSentence(text,callback){if(!storySpeech)loadVoices();if(!storySpeech){if(callback)callback();return};storySpeech.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.75;u.pitch=1.0;u.volume=1.0;const voices=storySpeech.getVoices();const kv=voices.find(v=>v.lang.includes('ko'));if(kv)u.voice=kv;var ended=false;u.onend=function(){if(!ended){ended=true;if(callback)callback()}};u.onerror=function(){if(!ended){ended=true;if(callback)callback()}};setTimeout(function(){if(!ended){ended=true;if(callback)callback()}},20000);currentUtterance=u;storySpeech.speak(u)}
+function speakSentence(text,callback){if(!storySpeech)loadVoices();if(!storySpeech){if(callback)callback();return};try{storySpeech.cancel();}catch(e){}const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.75;u.pitch=1.0;u.volume=1.0;const voices=storySpeech.getVoices();const kv=voices.find(v=>v.lang.includes('ko'));if(kv)u.voice=kv;var ended=false;u.onend=function(){if(!ended){ended=true;if(callback)callback()}};u.onerror=function(){if(!ended){ended=true;if(callback)callback()}};setTimeout(function(){if(!ended){ended=true;if(callback)callback()}},20000);currentUtterance=u;setTimeout(function(){try{storySpeech.resume();}catch(e){}storySpeech.speak(u)},60)}
 
 function toggleAudio(storyIdx){
     if(storyAudioFiles[storyIdx]){
@@ -407,7 +402,7 @@ applyGirlStoryAudio();
 window.addEventListener('load',applyGirlStoryAudio);
 var _origToggleAudio=toggleAudio;
 var _girlTrackTimer=null;
-toggleAudio=function(idx){applyGirlStoryAudio();var r=_origToggleAudio(idx);
+toggleAudio=function(idx){storyAudioFiles[0]=null;applyGirlStoryAudio();var r=_origToggleAudio(idx);
  clearInterval(_girlTrackTimer);
  if(idx>=10&&idx<=39){_girlTrackTimer=setInterval(function(){if(!isPlaying||activeStoryId!==idx)return;var ct=audioPlayer.currentTime;var ts=GIRL_TS[String(idx)];if(!ts)return;for(var i=0;i<ts.length;i++){if(ct>=ts[i].start&&ct<ts[i].end){highlightSentencePurple(idx,i);break;}}},200);}
  return r;};

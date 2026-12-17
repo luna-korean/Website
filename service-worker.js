@@ -21,7 +21,7 @@
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v26';
+const CACHE_NAME = 'korean-app-v27';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
@@ -77,7 +77,7 @@ self.addEventListener('install', event => {
       // 1. تخزين الملفات المحلية
       await Promise.allSettled(
         LOCAL_ASSETS.map(url =>
-          cache.add(url).catch(err => console.warn('⚠️ فشل تخزين محلي:', url, err))
+          cache.add(new Request(url,{cache:'reload'})).catch(err => console.warn('⚠️ فشل تخزين محلي:', url, err))
         )
       );
       // 2. تخزين الموارد الخارجية
@@ -180,7 +180,22 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 4) باقي الملفات — Stale While Revalidate
+  // 4) ملفات JavaScript — Network First حتى لا يبقى كود/بيانات قديمة
+  if (url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then(response => {
+          if (response && response.status === 200) {
+            caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // 5) باقي الملفات — Stale While Revalidate
   event.respondWith(
     caches.match(request).then(cached => {
       const networkFetch = fetch(request).then(response => {
