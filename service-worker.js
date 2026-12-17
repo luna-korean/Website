@@ -21,7 +21,7 @@
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v31';
+const CACHE_NAME = 'korean-app-v32';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
@@ -107,7 +107,7 @@ self.addEventListener('activate', event => {
       )
     )
   );
-  self.clients.claim();
+  event.waitUntil(self.clients.claim());
 });
 
 // ========== الجلب ==========
@@ -120,7 +120,7 @@ self.addEventListener('fetch', event => {
   // 1) صفحات HTML — Network First ثم كاش ثم index.html ثم offline
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request,{cache:'reload'})
         .then(response => {
           if (response && response.status === 200) {
             caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
@@ -172,7 +172,7 @@ self.addEventListener('fetch', event => {
   // 4) ملفات JavaScript — Network First حتى لا يبقى كود/بيانات قديمة
   if (url.pathname.endsWith('.js')) {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
+      fetch(request, { cache: 'reload' })
         .then(response => {
           if (response && response.status === 200) {
             caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));

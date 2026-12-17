@@ -518,13 +518,13 @@
 
         /* showToast مُعرَّفة في web-adapter.js — لا داعي لإعادة التعريف هنا */
     </script>
-    <script src="data.js?v=31"></script>
-    <script src="data2.js?v=31"></script>
-    <script src="data3.js?v=31"></script>
-    <script src="data4.js?v=31"></script>
-    <script src="web-adapter.js?v=31"></script>
-    <script src="script.js?v=31"></script>
-    <script src="app-patches.js?v=31"></script>
+    <script src="data.js?v=32"></script>
+    <script src="data2.js?v=32"></script>
+    <script src="data3.js?v=32"></script>
+    <script src="data4.js?v=32"></script>
+    <script src="web-adapter.js?v=32"></script>
+    <script src="script.js?v=32"></script>
+    <script src="app-patches.js?v=32"></script>
     <script>
         // After all scripts loaded, update hero stats
         window.addEventListener('load', function() {
@@ -536,11 +536,11 @@
     <script>
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", function () {
-                navigator.serviceWorker.register("service-worker.js", { scope: "/Website/" })
+                navigator.serviceWorker.register("service-worker.js?v=32", { scope: "/Website/" })
                     .then(function () { console.log("✅ SW مسجل"); })
                     .catch(function (e) { console.warn("❌ SW خطأ:", e); });
             });
         }
     </script>
-</body>
+<script>if("serviceWorker" in navigator){let r=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!r&&sessionStorage.getItem("sw32"))return;r=true;sessionStorage.setItem("sw32","1");location.reload()})}</script></body>
 </html>
