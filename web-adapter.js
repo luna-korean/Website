@@ -133,7 +133,7 @@ function getStoryMeta(idx){
                 if(stories[t][s].id === idx){
                     kr = stories[t][s].titleKR || kr;
                     tab = ['قصص أطفال','قصص ممتعة','قصص عاطفية','قصص رعب'][t] || tab;
-                    dark = (t === 3);
+                    dark = false;
                     break;
                 }
             }
