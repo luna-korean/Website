@@ -22,7 +22,7 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v38';
+const CACHE_NAME = 'korean-app-v39';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
