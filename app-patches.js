@@ -31,10 +31,10 @@
             text-align: center;
             padding: 10px 12px;
             padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
-            transform: translateY(100%);
+            transform: translateY(100%); display:none;
             transition: transform 0.35s ease;
         }
-        #offlineStatusBar.visible { transform: translateY(0); }
+        #offlineStatusBar.visible { transform: translateY(0); display:block; }
     `;
     document.head.appendChild(style);
 
@@ -43,13 +43,18 @@
     bar.textContent = '📡 أنت غير متصل بالإنترنت حالياً - بعض الميزات (الصوت الخارجي) قد لا تعمل';
     document.body.appendChild(bar);
 
-    function updateOnlineStatus() {
-        if (navigator.onLine) {
-            bar.classList.remove('visible');
-        } else {
-            bar.classList.add('visible');
-        }
+    let offlineTimer=null;
+    async function verifyOffline(){
+        if(navigator.onLine){bar.classList.remove('visible');return;}
+        try{await fetch(location.pathname+'?ping='+Date.now(),{method:'HEAD',cache:'no-store'});bar.classList.remove('visible');}
+        catch(e){bar.classList.add('visible');}
     }
+    function updateOnlineStatus() {
+        clearTimeout(offlineTimer);
+        if (navigator.onLine) { bar.classList.remove('visible'); }
+        else { offlineTimer=setTimeout(verifyOffline,2500); }
+    }
+    setInterval(()=>{if(bar.classList.contains('visible'))verifyOffline();},15000);
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
     document.addEventListener('DOMContentLoaded', updateOnlineStatus);
