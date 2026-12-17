@@ -5096,9 +5096,10 @@ window.getStoryTitle = function (idx) {
   window.nxNotifToggle=function(on){
     var s=nload();s.on=on;
     if(on){
-      try{if('Notification' in window&&Notification.permission==='default'){var p=Notification.requestPermission();p&&p.then&&p.then(function(){nrender()})}}catch(e){}
+      try{if(window.OneSignalDeferred){OneSignalDeferred.push(async function(OS){try{await OS.Notifications.requestPermission();if(OS.User&&OS.User.PushSubscription)await OS.User.PushSubscription.optIn()}catch(e){}nrender()})}else if('Notification' in window&&Notification.permission==='default'){var p=Notification.requestPermission();p&&p.then&&p.then(function(){nrender()})}}catch(e){}
       s.last='';ensureDaily(s);
     }
+    if(!on){try{if(window.OneSignalDeferred)OneSignalDeferred.push(async function(OS){try{if(OS.User&&OS.User.PushSubscription)await OS.User.PushSubscription.optOut()}catch(e){}})}catch(e){}}
     nsave(s);nrender();
   };
   window.nxNotifOpen=function(id){var s=nload();s.items.forEach(function(i){if(i.id===id)i.read=true});nsave(s);nrender();window.nxChallenge(document.getElementById('nxGo')||document.body)};
@@ -5142,6 +5143,6 @@ window.getStoryTitle = function (idx) {
 
     <!-- تسجيل Service Worker -->
     
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("service-worker.js?v=35",{scope:"/Website/"}).catch(function(){})})}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("service-worker.js",{scope:"/Website/"}).catch(function(){})})}</script>
 </body>
 </html>
