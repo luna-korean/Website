@@ -1983,10 +1983,10 @@ body::before{display:none!important}
 .nx-sec h2:after{content:"";position:absolute;right:0;bottom:-1px;width:70%;height:3px;border-radius:3px;background:linear-gradient(90deg,#f490bb,transparent)}
 .nx-all{display:flex;align-items:center;gap:6px;border:0;cursor:pointer;font:700 11.5px 'Cairo','Tajawal',sans-serif;color:#6a35a8;background:#ffffffaa;border-radius:14px;padding:6px 12px;box-shadow:0 2px 8px #b68ae022;transition:transform .15s}
 .nx-all:active{transform:scale(.94)}.nx-all svg{width:10px;height:10px}
-.nx-lessons{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.nx-les{border:0;cursor:pointer;font-family:'Cairo','Tajawal',sans-serif;color:#4a1670;background:linear-gradient(180deg,#ffffffee,#fbf3fbcc);border-radius:18px;padding:12px 4px 11px;min-height:112px;
- display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 6px 16px #b68ae02e,inset 0 0 0 1px #ffffffaa;font-weight:800;font-size:12.5px;text-align:center;line-height:1.25;transition:transform .15s}
-.nx-les img{width:46px;height:46px;animation:nx-bob 4s ease-in-out infinite}
+.nx-lessons{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.nx-les{border:0;cursor:pointer;font-family:'Cairo','Tajawal',sans-serif;color:#4a1670;background:linear-gradient(180deg,#ffffffee,#fbf3fbcc);border-radius:18px;padding:16px 8px 14px;min-height:120px;
+ display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 6px 16px #b68ae02e,inset 0 0 0 1px #ffffffaa;font-weight:800;font-size:14px;text-align:center;line-height:1.25;transition:transform .15s}
+.nx-les img{width:56px;height:56px;animation:nx-bob 4s ease-in-out infinite}
 .nx-les:nth-child(2) img{animation-delay:.4s}.nx-les:nth-child(3) img{animation-delay:.8s}.nx-les:nth-child(4) img{animation-delay:1.2s}
 .nx-les:active,.nx-les.press{transform:scale(.93)}
 .nx-stories{display:flex;flex-direction:column;gap:9px}
@@ -2736,7 +2736,7 @@ const storyTimestamps = {
 };
 
 const storyAudioFiles = {
-    0:"https://github.com/sayatchan2-web/story0/raw/main/Generated%20Audio%20June%2001%2C%202026%20-%206_11PM.wav",
+    0:null,
     1:"https://github.com/sayatchan2-web/story1/raw/main/Story1.mp3.wav",
     2:"https://github.com/sayatchan2-web/story2/raw/main/Story2.mp3.wav",
     3:"https://github.com/sayatchan2-web/story3/raw/main/Story3.mp3.wav",
@@ -4267,17 +4267,78 @@ let storySpeech = null, currentUtterance = null, activeStoryId = -1, currentSent
 let storyPausePosition = {};
 let currentTab = 0;
 
-// ===== تفعيل TTS عند أول نقرة =====
+// ===== النطق الآلي (TTS) للقصص التي ليس لها ملف صوت، مثل قصة 0 =====
+// عند أول نقرة نجهّز الأصوات فقط (لا نرسل جملة فارغة، لأنها تُعطّل الطابور في بعض هواتف أندرويد)
 document.addEventListener('click', function initTTS() {
-    if ('speechSynthesis' in window) {
-        const dummy = new SpeechSynthesisUtterance('');
-        dummy.volume = 0;
-        speechSynthesis.speak(dummy);
-    }
+    loadVoices();
+    try { window.speechSynthesis && window.speechSynthesis.resume(); } catch (e) {}
 }, { once: true });
 
-function loadVoices(){if('speechSynthesis' in window){storySpeech=window.speechSynthesis;storySpeech.getVoices();return true}return false}
-function speakSentence(text,callback){if(!storySpeech)loadVoices();if(!storySpeech){if(callback)callback();return};storySpeech.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.75;u.pitch=1.0;u.volume=1.0;const voices=storySpeech.getVoices();const kv=voices.find(v=>v.lang.includes('ko'));if(kv)u.voice=kv;var ended=false;u.onend=function(){if(!ended){ended=true;if(callback)callback()}};u.onerror=function(){if(!ended){ended=true;if(callback)callback()}};setTimeout(function(){if(!ended){ended=true;if(callback)callback()}},20000);currentUtterance=u;storySpeech.speak(u)}
+function loadVoices(){
+    if(!('speechSynthesis' in window)) return false;
+    storySpeech = window.speechSynthesis;
+    storySpeech.getVoices();
+    if(!loadVoices._bound && storySpeech.addEventListener){
+        loadVoices._bound = true;
+        storySpeech.addEventListener('voiceschanged', function(){ storySpeech.getVoices(); });
+    }
+    return true;
+}
+// أندرويد يكتب اللغة ko_KR بشرطة سفلية، وأحياناً يكتفي باسم الصوت
+function pickKoVoice(){
+    if(!storySpeech) return null;
+    var vs = storySpeech.getVoices() || [];
+    return vs.find(function(v){ return /^ko([-_]|$)/i.test(v.lang || ''); }) ||
+           vs.find(function(v){ return /korean|한국/i.test(v.name || ''); }) || null;
+}
+var ttsNoVoiceWarned = false, ttsGen = 0;
+// speakSentence(text, onDone, onFail): onFail(reason) يُستدعى عند فشل حقيقي بدل تخطي الجمل بصمت
+function speakSentence(text, callback, onFail){
+    if(!storySpeech) loadVoices();
+    if(!storySpeech){ if(onFail) onFail('unsupported'); else if(callback) callback(); return; }
+
+    var gen = ttsGen, finished = false, started = false, startTimer = null, endTimer = null;
+    function clearTimers(){ clearTimeout(startTimer); clearTimeout(endTimer); }
+    function done(){ if(finished || gen !== ttsGen) return; finished = true; clearTimers(); if(callback) callback(); }
+    function fail(reason){ if(finished || gen !== ttsGen) return; finished = true; clearTimers(); try{ storySpeech.cancel(); }catch(e){} if(onFail) onFail(reason); else if(callback) callback(); }
+
+    function begin(){
+        if(finished || gen !== ttsGen) return;
+        var voice = pickKoVoice();
+        if(!voice && !ttsNoVoiceWarned && (storySpeech.getVoices() || []).length){
+            ttsNoVoiceWarned = true;
+            showStoryToast('⚠️ لم أجد صوتاً كورياً في جهازك. ثبّت صوت Korean من إعدادات «تحويل النص إلى كلام» في الهاتف.');
+        }
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR'; u.rate = 0.8; u.pitch = 1.0; u.volume = 1.0;
+        if(voice) u.voice = voice;
+        u.onstart = function(){
+            started = true; clearTimeout(startTimer);
+            // بعض الهواتف لا تُطلق onend: نكمل بعد زمن تقديري للجملة
+            endTimer = setTimeout(done, 2500 + text.length * 320);
+        };
+        u.onend = done;
+        u.onerror = function(ev){
+            var err = ev && ev.error;
+            if(err === 'interrupted' || err === 'canceled') return; // ألغيناها نحن عمداً
+            fail(err || 'error');
+        };
+        currentUtterance = u; // نبقي مرجعاً حتى لا يجمعه المتصفح قبل النهاية
+        startTimer = setTimeout(function(){ if(!started) fail('no-start'); }, 5000);
+        try{ storySpeech.speak(u); }catch(e){ fail('exception'); }
+    }
+
+    // cancel() ثم speak() فوراً يُسقط الجملة في كروم أندرويد، لذلك نلغي فقط عند الحاجة وننتظر قليلاً
+    if(storySpeech.speaking || storySpeech.pending){
+        try{ storySpeech.cancel(); }catch(e){}
+        setTimeout(begin, 150);
+    } else if(!(storySpeech.getVoices() || []).length){
+        // الأصوات لم تُحمَّل بعد: ننتظر قليلاً ثم نتابع
+        setTimeout(begin, 400);
+    } else {
+        begin();
+    }
+}
 
 function toggleAudio(storyIdx){
     if(storyAudioFiles[storyIdx]){
@@ -4332,6 +4393,7 @@ function toggleAudio(storyIdx){
         return;
     }
     if(isPlaying && activeStoryId === storyIdx && !isAudioMode){
+        storyPausePosition[storyIdx] = currentSentenceIdx;
         stopAudio();
         setPausedUI(storyIdx);
         showStoryToast('⏸ تم الإيقاف المؤقت');
@@ -4400,6 +4462,7 @@ function highlightSentencePurple(storyIdx, sentIdx){
 }
 
 function stopAllAudio(){
+    ttsGen++;
     isPlaying = false;
     isAudioMode = false;
     stopTimestampCheck();
@@ -4430,11 +4493,25 @@ function playNext(){
     highlightSentencePurple(activeStoryId, currentSentenceIdx);
     
     // نطق الجملة ثم الانتقال للتالية
+    const failedIdx = activeStoryId;
     speakSentence(data[currentSentenceIdx].kr, function(){
         if(container) container.querySelectorAll('.word').forEach(w => w.classList.remove('active-word'));
         currentSentenceIdx++;
         if(isPlaying && currentSentenceIdx < data.length) setTimeout(function(){ playNext(); }, 400);
         else if(currentSentenceIdx >= data.length){ stopAudio(); resetBtnUI(activeStoryId); }
+    }, function(reason){
+        // فشل حقيقي في النطق: نوقف التشغيل ونخبر المستخدم بدل تخطي كل الجمل بصمت
+        if(!isPlaying) return;
+        stopAudio();
+        resetBtnUI(failedIdx);
+        var msgs = {
+            'unsupported': '⚠️ هذا المتصفح لا يدعم النطق الصوتي',
+            'language-unavailable': '⚠️ جهازك لا يحتوي صوتاً كورياً. ثبّت Korean من إعدادات «تحويل النص إلى كلام».',
+            'synthesis-unavailable': '⚠️ محرك النطق في الجهاز غير متاح الآن',
+            'not-allowed': '⚠️ المتصفح منع تشغيل الصوت. اضغط «تشغيل الصوت» مرة أخرى',
+            'no-start': '⚠️ الجهاز لم يبدأ النطق. تأكد من رفع الصوت وتفعيل محرك النطق (Text-to-speech)'
+        };
+        showStoryToast(msgs[reason] || '⚠️ تعذّر تشغيل النطق الصوتي على هذا الجهاز');
     });
 }
 
@@ -4450,6 +4527,7 @@ function highlightCurrentSentence(storyIdx, sentIdx){
 }
 
 function stopAudio(){
+    ttsGen++;
     isPlaying = false;
     isAudioMode = false;
     stopTimestampCheck();
