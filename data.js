@@ -281,7 +281,7 @@ const storyTimestamps = {
 };
 
 const storyAudioFiles = {
-    0:"https://github.com/sayatchan2-web/story0/raw/main/Generated%20Audio%20June%2001%2C%202026%20-%206_11PM.wav",
+    0:null,
     1:"https://github.com/sayatchan2-web/story1/raw/main/Story1.mp3.wav",
     2:"https://github.com/sayatchan2-web/story2/raw/main/Story2.mp3.wav",
     3:"https://github.com/sayatchan2-web/story3/raw/main/Story3.mp3.wav",
