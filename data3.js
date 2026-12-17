@@ -468,7 +468,7 @@ for (let i = 20; i <= 29; i++) {
 // ============================================================
 const storyAudioFiles2_emotional = {};
 for (let i = 20; i <= 29; i++) {
-    storyAudioFiles2_emotional[i] = null;
+    storyAudioFiles2_emotional[i] = 'https://luna-korean.github.io/Website/story-audio/story' + i + '.mp3';
 }
 
 console.log('✅ data3.js جاهز — 10 قصص عاطفية شهيرة بالكامل مع التوقيتات والترجمات المصححة لغوياً');

@@ -59,6 +59,8 @@ function toggleAudio(storyIdx){
         };
         return;
     }
+    // لا رجوع للصوت الآلي في القصص: كل قصة لها ملف صوت الفتاة/الأطفال
+    applyGirlStoryAudio(); if(storyAudioFiles[storyIdx]){ return toggleAudio(storyIdx); }
     // ===== وضع TTS =====
     if (!('speechSynthesis' in window)) {
         showToast('⚠️ المتصفح لا يدعم النطق الصوتي');

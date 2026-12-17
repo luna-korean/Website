@@ -352,7 +352,7 @@ for (let i = 30; i <= 39; i++) {
 // ============================================================
 const storyAudioFiles1_fun = {};
 for (let i = 30; i <= 39; i++) {
-    storyAudioFiles1_fun[i] = null;
+    storyAudioFiles1_fun[i] = 'https://luna-korean.github.io/Website/story-audio/story' + i + '.mp3';
 }
 
 console.log('✅ data4.js جاهز — 10 قصص ممتعة شهيرة (IDs 30-39) بالكاملة مع التوقيتات');

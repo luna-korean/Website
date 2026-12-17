@@ -267,7 +267,7 @@ for (let i = 10; i <= 19; i++) {
 // ========== ملفات الصوت (فارغة لاستخدام TTS) ==========
 const storyAudioFiles3 = {};
 for (let i = 10; i <= 19; i++) {
-    storyAudioFiles3[i] = null;
+    storyAudioFiles3[i] = 'https://luna-korean.github.io/Website/story-audio/story' + i + '.mp3';
 }
 
 console.log('✅ data2.js جاهز - 10 قصص رعب جديدة مع دعم TTS');
