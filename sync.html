@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مزامنة التقدّم | Luna Korean</title>
+<style>
+body{font-family:system-ui,sans-serif;background:linear-gradient(160deg,#ffd3eb,#f4cbff,#e2d2ff);color:#3a225d;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.card{background:rgba(255,255,255,.88);border-radius:24px;padding:28px 22px;max-width:430px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(58,34,93,.18)}
+h1{font-size:24px;margin:0 0 8px}p{line-height:1.9;color:#5b4378}
+.counts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.counts span{background:#fff;border:2px solid #f3c6e3;border-radius:14px;padding:8px 12px;font-weight:700}
+a.btn,button.btn{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:14px;border:0;border-radius:16px;background:#c2185b;color:#fff;font-size:17px;font-weight:800;text-decoration:none;cursor:pointer;font-family:inherit}
+a.ghost{background:#fff;color:#c2185b;border:2px solid #c2185b}
+#msg{font-weight:800;color:#2e7d32;min-height:28px}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>🌙 مزامنة التقدّم</h1>
+<p>كلماتك الصحيحة في تحدي الموقع وتطبيق لونا، في مكان واحد.</p>
+<div class="counts" id="counts">جارٍ التحميل…</div>
+<p id="msg" role="status"></p>
+<a class="btn" id="toApp" href="https://luna-app-1-sooty.vercel.app/">إرسال تقدّم الموقع إلى التطبيق</a>
+<button class="btn ghost" id="copy" type="button">نسخ رابط المزامنة للتطبيق</button>
+<a class="btn ghost" href="daily-challenge.html#start">فتح تحدي اليوم</a>
+<a class="btn ghost" href="index.html">العودة للموقع</a>
+</main>
+<script>
+var SIZES=[836,835,2031,1152,1736], SKEY='luna_daily_correct_L';
+var APP='https://luna-app-1-sooty.vercel.app/';
+function extractWords(html){
+  var i=html.indexOf('var WORDS = '); if(i<0) throw new Error('words-not-found');
+  var j=html.indexOf('{',i), d=0, instr=false, esc=false;
+  for(var k=j;k<html.length;k++){ var c=html[k];
+    if(instr){ if(esc)esc=false; else if(c==='\\')esc=true; else if(c==='"')instr=false; }
+    else if(c==='"')instr=true;
+    else if(c==='{')d++;
+    else if(c==='}'){ d--; if(d===0) return JSON.parse(html.slice(j,k+1)); }
+  }
+  throw new Error('words-truncated');
+}
+function encode(sets){
+  var total=SIZES.reduce(function(a,b){return a+b},0);
+  var bytes=new Uint8Array(Math.ceil(total/8)), off=0;
+  sets.forEach(function(set,li){ for(var i=0;i<SIZES[li];i++){ if(set[i]){var bit=off+i;bytes[bit>>3]|=(1<<(bit&7));} } off+=SIZES[li]; });
+  var bin=''; for(var j=0;j<bytes.length;j++)bin+=String.fromCharCode(bytes[j]);
+  return 'v1.'+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decode(payload){
+  if(!payload||payload.indexOf('v1.')!==0)return null;
+  var b64=payload.slice(3).replace(/-/g,'+').replace(/_/g,'/');
+  while(b64.length%4)b64+='=';
+  var bin; try{bin=atob(b64)}catch(e){return null}
+  var total=SIZES.reduce(function(a,b){return a+b},0);
+  if(bin.length!==Math.ceil(total/8))return null;
+  var sets=SIZES.map(function(){return{}}), off=0;
+  sets.forEach(function(set,li){ for(var i=0;i<SIZES[li];i++){var bit=off+i; if(bin.charCodeAt(bit>>3)&(1<<(bit&7)))set[i]=1;} off+=SIZES[li]; });
+  return sets;
+}
+fetch('daily-challenge.html').then(function(r){return r.text()}).then(function(html){
+  var WORDS=extractWords(html);
+  function siteSets(){
+    return SIZES.map(function(_,li){
+      var lv=li+1, keys=[];
+      try{keys=JSON.parse(localStorage.getItem(SKEY+lv))||[]}catch(e){}
+      var set={}, pos={};
+      (WORDS[String(lv)]||[]).forEach(function(w,i){pos[w[0]+'|'+w[1]]=i});
+      keys.forEach(function(k){ if(k in pos)set[pos[k]]=1; });
+      return set;
+    });
+  }
+  function paint(){
+    var sets=siteSets();
+    document.getElementById('counts').innerHTML=sets.map(function(s,li){
+      return '<span>المستوى '+(li+1)+': '+Object.keys(s).length+' / '+SIZES[li]+'</span>';
+    }).join('');
+    document.getElementById('toApp').href=APP+'#luna-sync='+encode(sets);
+    return sets;
+  }
+  var m=/[#&]luna-sync=([A-Za-z0-9._-]+)/.exec(location.hash||'');
+  if(m){
+    var incoming=decode(m[1]), added=0;
+    if(incoming){
+      incoming.forEach(function(set,li){
+        var lv=li+1, keys=[];
+        try{keys=JSON.parse(localStorage.getItem(SKEY+lv))||[]}catch(e){}
+        var have={}; keys.forEach(function(k){have[k]=1});
+        Object.keys(set).forEach(function(i){
+          var w=(WORDS[String(lv)]||[])[+i]; if(!w)return;
+          var key=w[0]+'|'+w[1];
+          if(!have[key]){keys.push(key);have[key]=1;added++;}
+        });
+        try{localStorage.setItem(SKEY+lv,JSON.stringify(keys))}catch(e){}
+      });
+      document.getElementById('msg').textContent=added>0?('تمت مزامنة '+added+' كلمة من التطبيق ✓'):'تقدّمك متزامن بالفعل ✓';
+    } else document.getElementById('msg').textContent='رابط المزامنة غير صالح';
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+  }
+  paint();
+  document.getElementById('copy').addEventListener('click',function(){
+    var link=APP+'#luna-sync='+encode(siteSets());
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(link).then(function(){document.getElementById('msg').textContent='تم نسخ الرابط ✓'});
+    } else window.prompt('انسخي رابط المزامنة:',link);
+  });
+}).catch(function(){
+  document.getElementById('counts').textContent='تعذّر تحميل بيانات التحدي الآن، حاولي مجدداً';
+});
+</script>
+</body>
+</html>
