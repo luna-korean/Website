@@ -379,7 +379,7 @@ function home(){
  app.classList.remove('intro-mode');
  var lvs='',parts={};
  for(var i=1;i<=5;i++){parts[i]=split(i);
-  lvs+='<button type="button" class="lv'+(i===level?' on':'')+'" data-lv="'+i+'" aria-pressed="'+(i===level)+'"><b>'+i+'</b><span>'+LVAR[i]+'</span><span class="rem">باقي '+parts[i].left.length+'</span></button>'}
+  lvs+='<button type="button" class="lv'+(i===level?' on':'')+'" data-lv="'+i+'" aria-pressed="'+(i===level)+'"><b>'+i+'</b><span>'+LVAR[i]+'</span></button>'}
  var modes=Object.keys(MODES).map(function(k){var m=MODES[k];
   return '<div class="mode"><span class="ic" style="background:'+m.bg+'">'+m.ic+'</span><span><b>'+m.ar+'</b><span class="ko">'+m.ko+'</span></span></div>'}).join('');
  var p=parts[level],total=WORDS[String(level)].length;
@@ -390,10 +390,7 @@ function home(){
  '<div class="summary"><div class="sum"><b id="nleft">'+p.left.length+'</b><span>متبقية</span></div><div class="sum"><b id="ndone">'+p.done.length+'</b><span>صحيحة محفوظة</span></div><div class="sum"><b>'+total+'</b><span>كل الكلمات</span></div></div>'+
  '<div class="pair"><button type="button" class="ghost" data-list="left">📋 الكلمات المتبقية</button><button type="button" class="ghost" data-list="done">✅ الكلمات الصحيحة</button></div>'+
  (storeFail?'<div class="note">⚠️ المتصفح ده مانع الحفظ، فالتقدم ممكن يضيع لما تقفلي الصفحة.</div>':'')+
- (p.left.length?
-  '<h2 class="sec"><span class="ko">오늘의 도전</span><small>تحدي اليوم في المستوى '+level+'</small></h2>'+
-  '<div class="summary"><div class="sum"><b>'+qs.length+'</b><span>خطوة</span></div><div class="sum"><b>'+wordCount()+'</b><span>كلمة</span></div><div class="sum"><b>'+maxPoints()+'</b><span>نقطة كحد أقصى</span></div></div>'
-  :'<div class="note">🎉 أكملتِ كل كلمات المستوى '+level+'!</div>')+
+ (p.left.length?'':'<div class="note">🎉 أكملتِ كل كلمات المستوى '+level+'!</div>')+
  '<h2 class="sec"><span class="ko">게임 모드</span><small>الألعاب اللي هتقابليها</small></h2><div class="modes">'+modes+'</div>'+
  (p.left.length?'<button type="button" class="big" id="start"><span class="ko">시작하기</span> · ابدئي تحدي اليوم</button>'
   :'<button type="button" class="big" id="reset">ابدئي المستوى من جديد</button>')+
