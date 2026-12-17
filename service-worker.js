@@ -21,7 +21,7 @@
 // - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v29';
+const CACHE_NAME = 'korean-app-v30';
 const BASE = '/Website/';
 
 // ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
@@ -146,19 +146,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 2) ملفات صوتية — Cache First ثم شبكة
-  if (url.pathname.match(/\.(mp3|wav|ogg|m4a|aac)$/i)) {
-    event.respondWith(
-      caches.match(request).then(cached => {
-        if (cached) return cached;
-        return fetch(request).then(response => {
-          if (response && (response.status === 200 || response.type === 'opaque')) {
-            caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-          }
-          return response;
-        }).catch(() => new Response(null, { status: 408, statusText: 'Offline' }));
-      })
-    );
+  // 2) ملفات صوتية — لا تتدخل أبداً: اعتراض طلبات Range يكسر التشغيل على الهاتف
+  if (request.headers.has('range') || url.pathname.match(/\.(mp3|wav|ogg|m4a|aac)$/i)) {
     return;
   }
 
