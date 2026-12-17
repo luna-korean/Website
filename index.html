@@ -39,6 +39,17 @@
 #home-screen .story-preview-card .spc-arrow{display:none}
 }
 </style>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "71349ce0-59da-425a-8493-79fb207437ae",
+      serviceWorkerPath: "/Website/service-worker.js",
+      serviceWorkerParam: { scope: "/Website/" }
+    });
+  });
+</script>
 </head>
 <body>
 <div id="blend-splash" aria-hidden="true"><div class="blend-bg"></div><img class="blend-icon" src="icon-512-v2.png" alt=""></div>
