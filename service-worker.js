@@ -10,7 +10,7 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // filled into the cache in the background, one file at a time.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v41';
+const CACHE_NAME = 'korean-app-v42';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
