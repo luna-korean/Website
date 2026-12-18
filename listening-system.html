@@ -237,7 +237,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("service-worker.js", { scope: "/My-Korean-app/" })
+        navigator.serviceWorker.register("service-worker.js", { scope: "/Website/" })
           .then(function () { console.log("✅ SW مسجل"); })
           .catch(function (e) { console.warn("❌ SW خطأ:", e); });
       });

@@ -1,0 +1,103 @@
+// Luna Korean — background girl-voice audio download for offline use.
+// Invisible: no UI change. Downloads each audio file once, slowly and
+// sequentially, into the service worker's persistent audio cache so
+// playback is instant and the whole site works without internet.
+// Skips entirely on Data Saver or slow (2G/3G) connections.
+(function () {
+  if (window.__lunaOfflineAudioStarted) return;
+  window.__lunaOfflineAudioStarted = true;
+  if (!('serviceWorker' in navigator) || !('caches' in window)) return;
+
+  var FILES = [
+    'slang-audio.mp3',
+    'listening-audio.mp3',
+    'challenge-audio.mp3',
+    'challenge-sentence-audio.mp3',
+    'https://luna-korean.github.io/Luna-Korean-preview/story-audio/story0.mp3'
+  ];
+  for (var s = 10; s <= 39; s++) FILES.push('story-audio/story' + s + '.mp3');
+  for (var w = 1; w <= 8; w++) FILES.push('luna-words-' + w + '.mp3');
+  for (var n = 1; n <= 12; n++) FILES.push('luna-sents-' + n + '.mp3');
+
+  var state = { done: 0, total: FILES.length, failed: 0, finished: false };
+  window.__lunaOfflineAudio = state;
+  function save() {
+    try {
+      localStorage.setItem('luna-offline-audio-v1', JSON.stringify({
+        done: state.done, total: state.total, failed: state.failed,
+        finished: state.finished, updated: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function connectionOk() {
+    if (!navigator.onLine) return false;
+    var c = navigator.connection;
+    if (c) {
+      if (c.saveData) return false;
+      if (c.effectiveType && /^(slow-2g|2g|3g)$/.test(c.effectiveType)) return false;
+    }
+    return true;
+  }
+
+  function waitVisible() {
+    if (!document.hidden) return Promise.resolve();
+    return new Promise(function (resolve) {
+      document.addEventListener('visibilitychange', function h() {
+        if (!document.hidden) {
+          document.removeEventListener('visibilitychange', h);
+          resolve();
+        }
+      });
+    });
+  }
+
+  async function run() {
+    if (!connectionOk()) return;
+    try {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(function (resolve) {
+          var t = setTimeout(resolve, 8000);
+          navigator.serviceWorker.addEventListener('controllerchange', function h() {
+            clearTimeout(t);
+            navigator.serviceWorker.removeEventListener('controllerchange', h);
+            resolve();
+          });
+        });
+      }
+      if (!navigator.serviceWorker.controller) return; // next visit will cache
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+      var cache = await caches.open('luna-audio-v1');
+      for (var i = 0; i < FILES.length; i++) {
+        await waitVisible();
+        if (!connectionOk()) return; // resumes on a later visit
+        var abs = new URL(FILES[i], document.baseURI).href;
+        try {
+          var hit = await cache.match(abs, { ignoreSearch: true });
+          if (!hit) {
+            var res = await fetch(abs, { credentials: 'omit' });
+            if (res && res.body) { try { await res.body.cancel(); } catch (e) {} }
+            hit = await cache.match(abs, { ignoreSearch: true });
+            if (!hit) { state.failed++; save(); continue; }
+          }
+          state.done++;
+        } catch (e) {
+          state.failed++;
+        }
+        save();
+      }
+      state.finished = state.failed === 0;
+      save();
+    } catch (e) { /* silent: runtime caching still covers played audio */ }
+  }
+
+  function start() {
+    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 8000 });
+    else setTimeout(run, 3000);
+  }
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start);
+})();

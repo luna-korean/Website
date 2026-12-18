@@ -123,7 +123,7 @@
         @media(max-width:520px) { .main-screen,.practice-screen { padding:14px; } .options-grid { grid-template-columns:1fr; } }
     </style>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="/My-Korean-app/icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192-v2.png">
   <meta name="theme-color" content="#1a1a2e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -355,7 +355,7 @@ function showToast(msg) {
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("service-worker.js", { scope: "/My-Korean-app/" })
+        navigator.serviceWorker.register("service-worker.js", { scope: "/Website/" })
           .then(function () { console.log("✅ SW مسجل"); })
           .catch(function (e) { console.warn("❌ SW خطأ:", e); });
       });

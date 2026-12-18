@@ -1,33 +1,24 @@
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // ============================================================
-// Service Worker — النسخة النهائية v10
-// ============================================================
-// الإصلاحات عن v9:
-// 1. تصحيح المسار الأساسي (BASE) من '/My-Korean-app/' إلى '/Website/'
-//    ليطابق اسم المستودع الفعلي على GitHub Pages:
-//    https://malazmubarakali-tech.github.io/Website/
-//    — هذا تصحيح حرج: أي اختلاف بين الـ scope هنا ومسار الاستضافة
-//    الفعلي يجعل تسجيل الـ Service Worker بالكامل يفشل بصمت.
-// 2. نفس الإصلاح طُبّق على كل وسوم apple-touch-icon وروابط تسجيل
-//    الـ Service Worker داخل: chat.html, listening-system.html,
-//    privacy-policy.html, reading-menu.html, reading-system.html,
-//    writing-system.html.
-// 3. ترقية رقم الكاش إلى v10 لإجبار أي جهاز ثبّت نسخة بمسار خاطئ
-//    سابقاً على إعادة التسجيل بالمسار الصحيح من الصفر.
-//
-// ملخص الإصلاحات السابقة من v8 → v9 (لا تزال سارية):
-// - إزالة ملفات وهمية من الكاش (achievements.html, stories.html,
-//   learn-center.html, أيقونتي maskable) لأنها غير موجودة فعلياً.
-// - إضافة web-adapter.js إلى قائمة التخزين (كان مفقوداً تماماً).
-// - إنشاء offline.html فعلياً كصفحة احتياطية حقيقية.
+// Service Worker v40 — offline site + cached girl-voice audio
+// 2026-12-18: audio is no longer bypassed. Full audio files are
+// kept in a persistent cache (survives shell version bumps) and
+// Range requests are answered from that cache, so playback is
+// instant after the first download and works fully offline.
+// First play of an uncached file still streams its Range from
+// the network immediately (fast start); the full file is then
+// filled into the cache in the background, one file at a time.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v39';
+const CACHE_NAME = 'korean-app-v40';
+const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
-// ===== الملفات المحلية (كل ملف هنا تم التحقق من وجوده فعلياً) =====
 const LOCAL_ASSETS = [
   BASE + 'index.html',
+  BASE + 'daily-challenge.html',
+  BASE + 'sync.html',
+  BASE + 'offline-audio.js',
   BASE + 'style.css',
   BASE + 'script.js',
   BASE + 'app-patches.js',
@@ -53,42 +44,30 @@ const LOCAL_ASSETS = [
   BASE + 'writing-engine.js'
 ];
 
-// ===== الموارد الخارجية — جميع URLs الفعلية المستخدمة في الصفحات =====
 const EXTERNAL_ASSETS = [
-  // Font Awesome 6.4.0 — نفس الإصدار المستخدم في جميع الصفحات
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-solid-900.woff2',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-regular-400.woff2',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-brands-400.woff2',
-
-  // Google Fonts — URL #1: Tajawal+Fredoka (index, achievements, learn-center, stories)
   'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Fredoka:wght@400;600;700&display=swap',
-
-  // Google Fonts — URL #2: Tajawal+Noto+Sans+KR (listening, reading, writing)
   'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap',
-
-  // Google Fonts — URL #3: Tajawal فقط (chat, privacy-policy, reading-menu)
   'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap'
 ];
 
-// ========== التثبيت ==========
+// ========== Install: precache the whole site shell ==========
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
-      // 1. تخزين الملفات المحلية
       await Promise.allSettled(
         LOCAL_ASSETS.map(url =>
-          cache.add(new Request(url,{cache:'reload'})).catch(err => console.warn('⚠️ فشل تخزين محلي:', url, err))
+          cache.add(new Request(url, { cache: 'reload' })).catch(err => console.warn('precache failed:', url, err))
         )
       );
-      // 2. تخزين الموارد الخارجية
       await Promise.allSettled(
         EXTERNAL_ASSETS.map(url =>
           fetch(url, { mode: 'cors' })
-            .then(res => {
-              if (res.ok || res.type === 'opaque') cache.put(url, res);
-            })
-            .catch(err => console.warn('⚠️ فشل تخزين خارجي:', url, err))
+            .then(res => { if (res.ok || res.type === 'opaque') return cache.put(url, res); })
+            .catch(err => console.warn('external precache failed:', url, err))
         )
       );
     })
@@ -96,63 +75,151 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
-// ========== التفعيل ==========
+// ========== Activate: drop old shell caches, KEEP the audio cache ==========
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => {
-          console.log('🗑️ حذف كاش قديم:', key);
-          return caches.delete(key);
-        })
-      )
-    )
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key !== CACHE_NAME && key !== AUDIO_CACHE)
+            .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
   );
-  event.waitUntil(self.clients.claim());
 });
 
-// ========== الجلب ==========
+// ========== Audio cache (persistent) ==========
+const blobMemory = new Map(); // url -> Blob (last few, avoids re-reading cache per Range)
+function rememberBlob(url, blob) {
+  blobMemory.delete(url);
+  blobMemory.set(url, blob);
+  while (blobMemory.size > 4) blobMemory.delete(blobMemory.keys().next().value);
+}
+
+async function audioFromCache(request, url) {
+  const cache = await caches.open(AUDIO_CACHE);
+  const cached = await cache.match(url.href, { ignoreSearch: true });
+  if (!cached) return null;
+  const range = request.headers.get('range');
+  if (!range) return cached;
+  let blob = blobMemory.get(url.href);
+  if (!blob) {
+    blob = await cached.blob();
+    rememberBlob(url.href, blob);
+  }
+  const m = /bytes=(\d*)-(\d*)/.exec(range);
+  if (!m) return new Response(blob, { status: 200, headers: { 'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Length': String(blob.size) } });
+  let start, end;
+  if (m[1] === '' && m[2] !== '') {           // suffix range: last N bytes
+    const suffix = parseInt(m[2], 10);
+    start = Math.max(0, blob.size - suffix);
+    end = blob.size - 1;
+  } else {
+    start = m[1] === '' ? 0 : parseInt(m[1], 10);
+    end = m[2] === '' ? blob.size - 1 : Math.min(parseInt(m[2], 10), blob.size - 1);
+  }
+  if (start > end || start >= blob.size) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + blob.size } });
+  }
+  const slice = blob.slice(start, end + 1);
+  return new Response(slice, {
+    status: 206,
+    headers: {
+      'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(slice.size)
+    }
+  });
+}
+
+// Fill the full file into the audio cache. Fills run one at a
+// time so background downloads never fight playback bandwidth.
+let fillChain = Promise.resolve();
+const filling = new Set();
+function fillAudioCache(url) {
+  if (filling.has(url.href)) return fillChain;
+  filling.add(url.href);
+  const job = async () => {
+    try {
+      const cache = await caches.open(AUDIO_CACHE);
+      if (await cache.match(url.href, { ignoreSearch: true })) return true;
+      const res = await fetch(url.href, { mode: 'cors', credentials: 'omit' });
+      if (res && res.status === 200) {
+        await cache.put(url.href, res.clone());
+        return true;
+      }
+    } catch (e) { /* offline or CORS: playback still streams online */ }
+    return false;
+  };
+  fillChain = fillChain.then(job, job).then(ok => { filling.delete(url.href); return ok; });
+  return fillChain;
+}
+
+function isAudio(url) {
+  return /\.(mp3|wav|ogg|m4a|aac)$/i.test(url.pathname);
+}
+
+// ========== Fetch ==========
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
 
-  // 1) صفحات HTML — Network First ثم كاش ثم index.html ثم offline
+  // Never touch push / analytics traffic.
+  if (url.hostname.includes('onesignal.com') ||
+      url.hostname.includes('googletagmanager.com') ||
+      url.hostname.includes('google-analytics.com')) {
+    return;
+  }
+
+  // 1) Audio — cache-first with Range slicing; fast network
+  //    start + background fill on first play.
+  if (isAudio(url)) {
+    event.respondWith((async () => {
+      const hit = await audioFromCache(request, url);
+      if (hit) return hit;
+      if (request.headers.has('range')) {
+        event.waitUntil(
+          new Promise(r => setTimeout(r, 6000)).then(() => fillAudioCache(url))
+        );
+        try { return await fetch(request); }
+        catch (e) { return new Response('', { status: 504 }); }
+      }
+      const ok = await fillAudioCache(url);
+      if (ok) {
+        const filled = await audioFromCache(request, url);
+        if (filled) return filled;
+      }
+      try { return await fetch(request); }
+      catch (e) { return new Response('', { status: 504 }); }
+    })());
+    return;
+  }
+
+  // 2) Pages — network first (fresh content), cache after 3s
+  //    or on failure, so offline/slow opens are instant.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request,{cache:'reload'})
-        .then(response => {
-          if (response && response.status === 200) {
-            caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-          }
-          return response;
-        })
-        .catch(() =>
-          // أولاً: ابحث في الكاش بالـ URL الدقيق (يشمل query strings)
-          caches.match(request, { ignoreSearch: false })
-            .then(cached => {
-              if (cached) return cached;
-              // ثانياً: ابحث بتجاهل query string (يحل مشكلة ?source=pwa)
-              return caches.match(request, { ignoreSearch: true });
-            })
-            .then(cached => {
-              if (cached) return cached;
-              // ثالثاً: ارجع إلى index.html (الصفحة الرئيسية للتطبيق)
-              return caches.match(BASE + 'index.html');
-            })
-            .then(cached => cached || caches.match(BASE + 'offline.html'))
-        )
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const network = fetch(request).then(res => {
+        if (res && res.status === 200) cache.put(request, res.clone());
+        return res;
+      });
+      const timeout = new Promise(r => setTimeout(() => r(null), 3000));
+      try {
+        const res = await Promise.race([network, timeout]);
+        if (res) return res;
+      } catch (e) { /* fall through to cache */ }
+      const cached = await cache.match(request, { ignoreSearch: true }) ||
+                     await cache.match(BASE + 'index.html') ||
+                     await cache.match(BASE + 'offline.html');
+      if (cached) return cached;
+      return network;
+    })());
     return;
   }
 
-  // 2) ملفات صوتية — لا تتدخل أبداً: اعتراض طلبات Range يكسر التشغيل على الهاتف
-  if (request.headers.has('range') || url.pathname.match(/\.(mp3|wav|ogg|m4a|aac)$/i)) {
-    return;
-  }
-
-  // 3) خطوط Google + Font Awesome — Cache First (ضروري للعمل offline)
+  // 3) Fonts / Font Awesome — cache first (needed offline).
   if (url.hostname.includes('fonts.googleapis.com') ||
       url.hostname.includes('fonts.gstatic.com') ||
       url.hostname.includes('cdnjs.cloudflare.com')) {
@@ -170,31 +237,23 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 4) ملفات JavaScript — Network First حتى لا يبقى كود/بيانات قديمة
-  if (url.pathname.endsWith('.js')) {
-    event.respondWith(
-      fetch(request, { cache: 'reload' })
-        .then(response => {
-          if (response && response.status === 200) {
-            caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request, { ignoreSearch: true }))
-    );
-    return;
+  // 4) Everything else same-origin (JS/CSS/data/images) —
+  //    stale-while-revalidate: instant from cache, refreshed
+  //    in the background; install precache keeps it current.
+  if (url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request, { ignoreSearch: true });
+      const network = fetch(request).then(res => {
+        if (res && res.status === 200) cache.put(request, res.clone());
+        return res;
+      }).catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      const res = await network;
+      return res || new Response('', { status: 504 });
+    })());
   }
-
-  // 5) باقي الملفات — Stale While Revalidate
-  event.respondWith(
-    caches.match(request).then(cached => {
-      const networkFetch = fetch(request).then(response => {
-        if (response && response.status === 200) {
-          caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
 });
