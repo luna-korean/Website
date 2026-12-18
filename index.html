@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ec4899">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-HXDL0DSDGH"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-HXDL0DSDGH');</script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-HXDL0DSDGH',{send_page_view:false});</script>
     <meta name="description" content="تعلم اللغة الكورية بأسلوب ممتع وتفاعلي - قصص، استماع، قراءة، كتابة">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5119,6 +5119,6 @@ window.getStoryTitle = function (idx) {
     <!-- تسجيل Service Worker -->
     
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("service-worker.js",{scope:"/Website/"}).catch(function(){})})}</script>
-<script src="offline-audio.js" defer></script>
+<script>window.LUNA_GA={id:"G-HXDL0DSDGH",app:"site",title:"Luna Korean | تعلم الكورية"};</script><script src="ga-offline.js" defer></script><script src="offline-audio.js" defer></script>
 </body>
 </html>

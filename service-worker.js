@@ -1,6 +1,6 @@
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // ============================================================
-// Service Worker v40 — offline site + cached girl-voice audio
+// Service Worker v41 — offline site + cached girl-voice audio
 // 2026-12-18: audio is no longer bypassed. Full audio files are
 // kept in a persistent cache (survives shell version bumps) and
 // Range requests are answered from that cache, so playback is
@@ -10,7 +10,7 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // filled into the cache in the background, one file at a time.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v40';
+const CACHE_NAME = 'korean-app-v41';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
@@ -19,6 +19,7 @@ const LOCAL_ASSETS = [
   BASE + 'daily-challenge.html',
   BASE + 'sync.html',
   BASE + 'offline-audio.js',
+  BASE + 'ga-offline.js',
   BASE + 'style.css',
   BASE + 'script.js',
   BASE + 'app-patches.js',
