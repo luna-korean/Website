@@ -3,10 +3,63 @@
 // sequentially, into the service worker's persistent audio cache so
 // playback is instant and the whole site works without internet.
 // Skips entirely on Data Saver or slow (2G/3G) connections.
+// 2026-12-19: the loader now yields to playback — it does not start the
+// next file while any audio element is playing/buffering/seeking, and
+// resumes ~5s after audio activity stops. (A file already in flight
+// finishes; the pause takes effect between files.)
 (function () {
   if (window.__lunaOfflineAudioStarted) return;
   window.__lunaOfflineAudioStarted = true;
   if (!('serviceWorker' in navigator) || !('caches' in window)) return;
+
+  // ---- Playback activity tracking (no UI, no change to how audio plays) ----
+  var GRACE_MS = 5000;           // resume this long after the last audio activity
+  var POLL_MS = 1000;            // re-check interval while audio is playing
+  var MEDIA_EVENTS = ['play', 'playing', 'waiting', 'seeking', 'seeked', 'pause',
+                      'ended', 'stalled', 'error', 'emptied', 'abort'];
+  var lastActivity = 0;
+  var active = new Set();        // media elements that may be playing right now
+  var watched = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  function isMedia(el) { return !!el && typeof el.paused === 'boolean'; }
+
+  function onMedia(e) {
+    var el = e && e.target;
+    if (!isMedia(el)) return;    // ignore e.g. <img> errors seen in capture phase
+    lastActivity = Date.now();
+    active.add(el);
+  }
+
+  function watch(el) {
+    if (!watched || watched.has(el)) return;
+    watched.add(el);
+    for (var i = 0; i < MEDIA_EVENTS.length; i++) el.addEventListener(MEDIA_EVENTS[i], onMedia);
+  }
+
+  try {
+    // Elements in the page: media events don't bubble, but the capture phase sees them.
+    for (var k = 0; k < MEDIA_EVENTS.length; k++) document.addEventListener(MEDIA_EVENTS[k], onMedia, true);
+    // Detached `new Audio()` elements never reach document, so also see play() calls.
+    if (window.HTMLMediaElement && HTMLMediaElement.prototype && HTMLMediaElement.prototype.play) {
+      var origPlay = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        try { watch(this); active.add(this); lastActivity = Date.now(); } catch (e) {}
+        return origPlay.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* tracking is best-effort; the loader still works without it */ }
+
+  // 0 when idle, otherwise ms to wait before checking again.
+  function busyFor() {
+    var playing = false;
+    active.forEach(function (el) {
+      if (el.paused || el.ended || el.error) active.delete(el);
+      else playing = true;
+    });
+    if (playing) return POLL_MS;
+    var left = GRACE_MS - (Date.now() - lastActivity);
+    return left > 0 ? left : 0;
+  }
 
   var FILES = [
     'slang-audio.mp3',
@@ -52,6 +105,18 @@
     });
   }
 
+  // Wait until the page is visible AND no audio is playing (+ grace period).
+  async function gate() {
+    for (;;) {
+      await waitVisible();
+      var ms = busyFor();
+      if (ms <= 0) return;
+      await new Promise(function (resolve) {
+        setTimeout(resolve, Math.min(Math.max(ms, 250), POLL_MS));
+      });
+    }
+  }
+
   async function run() {
     if (!connectionOk()) return;
     try {
@@ -72,7 +137,7 @@
       }
       var cache = await caches.open('luna-audio-v1');
       for (var i = 0; i < FILES.length; i++) {
-        await waitVisible();
+        await gate();
         if (!connectionOk()) return; // resumes on a later visit
         var abs = new URL(FILES[i], document.baseURI).href;
         try {

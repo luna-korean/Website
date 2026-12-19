@@ -1,4 +1,12 @@
-importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
+// OneSignal must never be able to break the whole worker: if its CDN is
+// blocked/unreachable (ad-blockers, filtered networks), an uncaught
+// importScripts() failure would abort the install and take the offline
+// cache and the audio Range handling down with it.
+try {
+  importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
+} catch (e) {
+  console.warn('OneSignal SW SDK failed to load (push disabled for this run):', e);
+}
 // ============================================================
 // Service Worker v41 — offline site + cached girl-voice audio
 // 2026-12-18: audio is no longer bypassed. Full audio files are
@@ -6,11 +14,15 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // Range requests are answered from that cache, so playback is
 // instant after the first download and works fully offline.
 // First play of an uncached file still streams its Range from
-// the network immediately (fast start); the full file is then
-// filled into the cache in the background, one file at a time.
+// the network immediately (fast start). The full file is NOT
+// downloaded a second time here: the page's background loader
+// (offline-audio.js) fills the cache, one file at a time, and
+// pauses itself while audio is playing.
+// 2026-12-19: shell cache bumped to v43; guarded importScripts;
+// removed the delayed (6s) duplicate full download on Range miss.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v42';
+const CACHE_NAME = 'korean-app-v43';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
@@ -180,9 +192,8 @@ self.addEventListener('fetch', event => {
       const hit = await audioFromCache(request, url);
       if (hit) return hit;
       if (request.headers.has('range')) {
-        event.waitUntil(
-          new Promise(r => setTimeout(r, 6000)).then(() => fillAudioCache(url))
-        );
+        // Uncached + Range: stream straight from the network. No second
+        // full download is scheduled here (offline-audio.js fills the cache).
         try { return await fetch(request); }
         catch (e) { return new Response('', { status: 504 }); }
       }
