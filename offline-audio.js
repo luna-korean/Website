@@ -66,9 +66,8 @@
     'listening-audio.mp3',
     'challenge-audio.mp3',
     'challenge-sentence-audio.mp3',
-    'https://luna-korean.github.io/Luna-Korean-preview/story-audio/story0.mp3'
   ];
-  for (var s = 10; s <= 39; s++) FILES.push('story-audio/story' + s + '.mp3');
+  for (var s = 0; s <= 39; s++) FILES.push('story-audio/story' + s + '.mp3');
   for (var w = 1; w <= 8; w++) FILES.push('luna-words-' + w + '.mp3');
   for (var n = 1; n <= 12; n++) FILES.push('luna-sents-' + n + '.mp3');
 

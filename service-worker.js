@@ -22,7 +22,7 @@ try {
 // removed the delayed (6s) duplicate full download on Range miss.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v49';
+const CACHE_NAME = 'korean-app-v50';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
@@ -32,14 +32,6 @@ const LOCAL_ASSETS = [
   BASE + 'sync.html',
   BASE + 'offline-audio.js',
   BASE + 'ga-offline.js',
-  BASE + 'style.css',
-  BASE + 'script.js',
-  BASE + 'app-patches.js',
-  BASE + 'web-adapter.js',
-  BASE + 'data.js',
-  BASE + 'data2.js',
-  BASE + 'data3.js',
-  BASE + 'data4.js',
   BASE + 'manifest.json',
   BASE + 'offline.html',
   BASE + 'icon-192-v2.png',
@@ -93,7 +85,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE_NAME && key !== AUDIO_CACHE)
+        keys.filter(key => key.startsWith('korean-app-') && key !== CACHE_NAME)
             .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
