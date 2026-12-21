@@ -4295,12 +4295,15 @@ window.initStories = function(){
    13. التهيئة عند تحميل الصفحة
    ================================================================ */
 window.addEventListener('load', function(){
-    /* أخفِ كل شيء وأظهر الرئيسية */
+    /* أخفِ كل شيء وأظهر الرئيسية — فقط إذا لم يتنقل المستخدم بعد */
+    var userNavigated = document.querySelector('.story-page[style*="block"]') || document.querySelector('.page-screen.active-screen:not(#home-screen)');
+    if(!userNavigated){
     document.querySelectorAll('.page-screen').forEach(function(s){
         var isHome = s.id==='home-screen';
         s.style.display = isHome ? 'block' : 'none';
         s.classList.toggle('active-screen', isHome);
     });
+    }
     /* أخفِ الـ section القديمة للقصص (story-view-screen) كانت موجودة في index القديم */
     document.querySelectorAll('.story-view-screen').forEach(function(s){ s.style.display='none'; });
 
@@ -5140,5 +5143,16 @@ window.getStoryTitle = function (idx) {
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("service-worker.js",{scope:"/Website/"}).catch(function(){})})}</script>
 <script>window.LUNA_GA={id:"G-HXDL0DSDGH",app:"site",title:"Luna Korean | تعلم الكورية"};</script><script src="ga-offline.js" defer></script><script src="offline-audio.js" defer></script>
 
+<!-- Mondiad Native v2: deferred after load, agreed places -->
+<script>(function(){try{
+var ZONES={home:'8116d96b-93a0-4a34-b5a6-6a8fa7c56ccf',stories:'833115d7-d8ca-487a-9b70-714987206810',learn:'1b716a1d-5328-4062-a83c-cc70ef9298f0'};
+var st={mounted:{},loaded:false,dead:false};
+var stEl=document.createElement('style');stEl.textContent='.ad-slot{max-width:640px;margin:0 auto;padding-inline:16px}.ad-slot.is-filled{margin:32px auto}.ad-slot .ad-label{display:none;text-align:center;font-size:12px;opacity:.6;margin-bottom:8px}.ad-slot.is-filled .ad-label{display:block}.ad-box{direction:ltr}';document.head.appendChild(stEl);
+function audioPlaying(){return Array.prototype.some.call(document.querySelectorAll('audio'),function(a){return !a.paused&&!a.ended;});}
+function mount(key,hostId){if(st.dead||st.mounted[key]||audioPlaying()||!navigator.onLine)return;var host=document.getElementById(hostId);if(!host)return;st.mounted[key]=true;var slot=document.createElement('div');slot.className='ad-slot';slot.innerHTML='<div class="ad-label">إعلان</div><div class="ad-box"></div>';var d=document.createElement('div');d.setAttribute('data-mndazid',ZONES[key]);slot.querySelector('.ad-box').appendChild(d);host.appendChild(slot);if(window.ResizeObserver){var ro=new ResizeObserver(function(){slot.classList.toggle('is-filled',d.isConnected&&d.offsetHeight>=40);});ro.observe(d);setTimeout(function(){ro.disconnect();},30000);}if(!st.loaded){st.loaded=true;var s=document.createElement('script');s.async=true;s.src='https://ss.hokmnd.com/native.js';s.onerror=function(){st.dead=true;document.querySelectorAll('.ad-slot').forEach(function(x){x.remove();});};document.body.appendChild(s);}}
+function start(){mount('home','home-screen');var lazy=[['stories','stories-screen'],['learn','learn-screen']];lazy.forEach(function(z){var host=document.getElementById(z[1]);if(!host)return;var obs=new MutationObserver(function(){if(host.classList.contains('active-screen')){obs.disconnect();mount(z[0],z[1]);}});obs.observe(host,{attributes:true,attributeFilter:['class']});});}
+function afterLoad(){(window.requestIdleCallback||function(f){setTimeout(f,2000);})(start,{timeout:4000});}
+document.readyState==='complete'?afterLoad():addEventListener('load',afterLoad,{once:true});
+}catch(e){}})();</script>
 </body>
 </html>
