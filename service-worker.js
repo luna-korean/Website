@@ -22,7 +22,7 @@ try {
 // removed the delayed (6s) duplicate full download on Range miss.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v45';
+const CACHE_NAME = 'korean-app-v46';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
