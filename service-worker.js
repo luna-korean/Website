@@ -22,7 +22,7 @@ try {
 // removed the delayed (6s) duplicate full download on Range miss.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v44';
+const CACHE_NAME = 'korean-app-v45';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
@@ -178,10 +178,10 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Never touch push / analytics traffic.
-  if (url.hostname.includes('onesignal.com') ||
-      url.hostname.includes('googletagmanager.com') ||
-      url.hostname.includes('google-analytics.com')) {
+  // Never touch third-party traffic (ads, push, analytics).
+  // Allowlist only: fonts/icons CDNs. Ad hosts rotate, so default-deny.
+  const ALLOWED_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];
+  if (url.origin !== self.location.origin && !ALLOWED_HOSTS.includes(url.hostname)) {
     return;
   }
 
