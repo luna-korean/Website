@@ -5140,28 +5140,40 @@ window.getStoryTitle = function (idx) {
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("service-worker.js",{scope:"/Website/"}).catch(function(){})})}</script>
 <script>window.LUNA_GA={id:"G-HXDL0DSDGH",app:"site",title:"Luna Korean | تعلم الكورية"};</script><script src="ga-offline.js" defer></script><script src="offline-audio.js" defer></script>
 
-<!-- Mondiad Native: home, stories library, learn center -->
+<!-- Mondiad Native: home at load, stories/learn lazy on first show -->
 <script>(function(){
   if(!navigator.onLine)return;
-  var zones=[['home-screen','8116d96b-93a0-4a34-b5a6-6a8fa7c56ccf'],['stories-screen','833115d7-d8ca-487a-9b70-714987206810'],['learn-screen','1b716a1d-5328-4062-a83c-cc70ef9298f0']];
   var st=document.createElement('style');
   st.textContent='.ad-slot{max-width:640px;margin:0 auto;padding-inline:16px}.ad-slot.is-filled{margin:32px auto}.ad-slot .ad-label{display:none;text-align:center;font-size:12px;opacity:.6;margin-bottom:8px}.ad-slot.is-filled .ad-label{display:block}.ad-box{direction:ltr}';
   document.head.appendChild(st);
-  zones.forEach(function(z){
-    var host=document.getElementById(z[0]); if(!host)return;
+  var loaded=false;
+  function loadScript(){
+    if(loaded)return; loaded=true;
+    var s=document.createElement('script'); s.async=true; s.src='https://ss.hokmnd.com/native.js';
+    s.onerror=function(){document.querySelectorAll('.ad-slot').forEach(function(x){x.remove();});};
+    document.body.appendChild(s);
+  }
+  function mount(hostId,zoneId){
+    var host=document.getElementById(hostId); if(!host||host.querySelector('.ad-slot'))return;
     var slot=document.createElement('div'); slot.className='ad-slot';
     slot.innerHTML='<div class="ad-label">إعلان</div><div class="ad-box"></div>';
     host.appendChild(slot);
-    var d=document.createElement('div'); d.setAttribute('data-mndazid',z[1]);
+    var d=document.createElement('div'); d.setAttribute('data-mndazid',zoneId);
     slot.querySelector('.ad-box').appendChild(d);
-    var sync=function(){var ok=d.isConnected&&d.offsetHeight>=40;slot.classList.toggle('is-filled',ok);};
+    var sync=function(){slot.classList.toggle('is-filled',d.isConnected&&d.offsetHeight>=40);};
     new MutationObserver(sync).observe(slot,{childList:true,subtree:true});
     if(window.ResizeObserver)new ResizeObserver(sync).observe(d);
     setTimeout(sync,8000);
+    loadScript();
+  }
+  mount('home-screen','8116d96b-93a0-4a34-b5a6-6a8fa7c56ccf');
+  var lazy=[['stories-screen','833115d7-d8ca-487a-9b70-714987206810'],['learn-screen','1b716a1d-5328-4062-a83c-cc70ef9298f0']];
+  lazy.forEach(function(z){
+    var host=document.getElementById(z[0]); if(!host)return;
+    var check=function(){ if(host.offsetParent!==null||host.classList.contains('active-screen')){mount(z[0],z[1]);} };
+    new MutationObserver(check).observe(host,{attributes:true,attributeFilter:['class','style']});
+    check();
   });
-  var s=document.createElement('script'); s.async=true; s.src='https://ss.hokmnd.com/native.js';
-  s.onerror=function(){document.querySelectorAll('.ad-slot').forEach(function(x){x.remove();});};
-  document.body.appendChild(s);
 })();</script>
 </body>
 </html>
