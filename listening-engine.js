@@ -104,6 +104,9 @@ function repeatAudio() {
         return;
     }
     repeatCount++;
+    window.speechSynthesis.cancel();
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
     document.getElementById('audioProgress').style.width = '0%';
     document.getElementById('playBtn').classList.remove('playing');
     document.getElementById('playBtn').innerHTML = '▶️';
