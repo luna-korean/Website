@@ -1,0 +1,12 @@
+# CodeRabbit configuration for luna-korean/Website
+language: en-US
+reviews:
+  profile: chill
+  high_level_summary: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - main
