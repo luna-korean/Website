@@ -20,6 +20,8 @@ function goToHome() {
 
 function goBackToMain() {
     if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
     if (progressInterval) clearInterval(progressInterval);
     if (audioEndedTimeout) clearTimeout(audioEndedTimeout);
     document.getElementById('practiceScreen').classList.remove('active');
@@ -66,7 +68,6 @@ function toggleAudio() {
     // بدء التشغيل
     btn.classList.add('playing');
     btn.innerHTML = '⏸';
-    repeatCount = 0;
     speakText(q.script);
     
     var bar = document.getElementById('audioProgress');
@@ -236,6 +237,8 @@ function prevQuestion() {
 
 function showCompletion() {
     if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
     if (progressInterval) clearInterval(progressInterval);
     if (audioEndedTimeout) clearTimeout(audioEndedTimeout);
     
