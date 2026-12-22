@@ -147,6 +147,8 @@ function getQuestionType(q) {
 }
 
 function renderQuestion() {
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
     if (currentIndex >= currentQuestions.length) {
         showCompletion();
         return;
