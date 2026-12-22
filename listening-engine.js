@@ -54,6 +54,8 @@ function toggleAudio() {
     if (btn.classList.contains('playing')) {
         // إيقاف مؤقت
         window.speechSynthesis.cancel();
+        if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+        if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
         btn.classList.remove('playing');
         btn.innerHTML = '▶️';
         if (progressInterval) clearInterval(progressInterval);
