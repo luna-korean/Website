@@ -1,6 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /preview.html
-Disallow: /sync.html
-Disallow: /offline.html
-Sitemap: https://luna-korean.github.io/Website/sitemap.xml
