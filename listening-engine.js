@@ -220,6 +220,9 @@ function showAnswer() {
 }
 
 function nextQuestion() {
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
+    
     if (currentIndex < currentQuestions.length - 1) {
         currentIndex++;
         renderQuestion();
@@ -229,6 +232,9 @@ function nextQuestion() {
 }
 
 function prevQuestion() {
+    if (typeof _listenTimer !== 'undefined' && _listenTimer) clearTimeout(_listenTimer);
+    if (typeof _listenAu !== 'undefined' && _listenAu) _listenAu.pause();
+    
     if (currentIndex > 0) {
         currentIndex--;
         renderQuestion();
