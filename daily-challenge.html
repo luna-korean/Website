@@ -249,85 +249,200 @@ function spriteEl(f){
  if(!spritePool[f]){var a=new Audio();a.preload='auto';a.src=f;spritePool[f]=a}
  return spritePool[f];
 }
-function preloadSprite(files,off){try{if(off)spriteEl(files[off[0]])}catch(e){}}
+
+/* ---- girl voice: fetch only the clip's own bytes, cut it to its exact length,
+   play it as its own tiny file. The next word is never in what is played. ---- */
+var TTS_AFTER=2500, GIVE_UP_AFTER=15000, MP3_SKIP=1105 /* LAME delay 576 + decoder 529 */;
+var clipEl=null,clipUnlocked=false,clipCache=new Map(),ttsGen=0,waitTimers=[];
+function clipLayout(f){ /* [first audio byte, bytes per frame, sample rate, 3rd header byte] */
+ if(f==='challenge-audio.mp3')return [237,192,24000,0x84];
+ if(f==='challenge-sentence-audio.mp3')return [237,144,24000,0x64];
+ return [227,72*32000/22050,22050,0x40];
+}
+function canClip(){return !!(window.fetch&&window.Blob&&window.URL&&URL.createObjectURL&&(window.OfflineAudioContext||window.webkitOfflineAudioContext))}
+function wavURL(s,sr){
+ var n=s.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+ function str(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+ str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+ var fin=Math.round(sr*.002),fout=Math.round(sr*.004);
+ for(var i=0;i<n;i++){var g=Math.min(1,i/fin,(n-1-i)/fout),x=Math.max(-1,Math.min(1,s[i]*g));v.setInt16(44+i*2,x*32767,true)}
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function decodeBytes(ab,sr){
+ var C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ return new Promise(function(res,rej){var p=new C(1,1,sr).decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});
+}
+function cutClip(buf,base,f,off){
+ var L=clipLayout(f),a=L[0],bpf=L[1],sr=L[2],h=L[3],u=new Uint8Array(buf);
+ function head(i){return u[i]===0xFF&&u[i+1]===0xF3&&(u[i+2]&0xFC)===h}
+ function size(i){return Math.floor(bpf)+((u[i+2]>>1)&1)}
+ var i=0,k=-1;
+ for(;i<u.length-4;i++){
+  if(!head(i)||!head(i+size(i)))continue;
+  var n=Math.round((base+i-a)/bpf);
+  if(Math.abs(base+i-a-n*bpf)<=1){k=n;break}
+ }
+ if(k<0)return Promise.reject(new Error('clip-layout'));
+ var end=i,frames=0;
+ while(end+4<=u.length&&head(end)&&end+size(end)<=u.length){end+=size(end);frames++}
+ return decodeBytes(buf.slice(i,end),sr).then(function(d){
+  var pcm=d.getChannelData(0),trimmed=frames*576-pcm.length;
+  var pos=Math.round(off[1]*sr)+MP3_SKIP-k*576-trimmed,len=Math.round(off[2]*sr);
+  if(pos<0||pos+len>pcm.length)throw new Error('clip-range');
+  return wavURL(pcm.subarray(pos,pos+len),sr);
+ });
+}
+function loadClip(files,off){
+ var f=files[off[0]],key=f+':'+off[1],hit=clipCache.get(key);
+ if(hit)return hit;
+ var L=clipLayout(f),a=L[0],bpf=L[1],sr=L[2];
+ var r0=Math.round(off[1]*sr)+MP3_SKIP,n=Math.round(off[2]*sr);
+ var from=Math.floor(a+Math.max(0,Math.floor(r0/576)-12)*bpf)-2, to=Math.ceil(a+(Math.ceil((r0+n)/576)+3)*bpf)+2;
+ var ac=window.AbortController?new AbortController():null, kill=ac?setTimeout(function(){ac.abort()},30000):null; /* a hung request must not stick */
+ var p=fetch(f,{headers:{Range:'bytes='+from+'-'+to},signal:ac?ac.signal:undefined}).then(function(res){
+  if(res.status!==206&&res.status!==200)throw new Error('clip-net');
+  return res.arrayBuffer().then(function(b){
+   if(res.status===200)b=b.slice(from,to+1); /* server ignored Range */
+   clearTimeout(kill);
+   return cutClip(b,from,f,off);
+  },function(){throw new Error('clip-net')});
+ },function(){throw new Error('clip-net')});
+ clipCache.set(key,p);
+ p.catch(function(){clipCache.delete(key)});
+ if(clipCache.size>80){var old=clipCache.keys().next().value,q=clipCache.get(old);clipCache.delete(old);q.then(function(url){if(!clipEl||clipEl.src!==url)URL.revokeObjectURL(url)},function(){})}
+ return p;
+}
 function preloadChallengeAudio(){
  try{
+  var c=navigator.connection;if(!canClip()||(c&&c.saveData))return;
+  var jobs=[];
   (typeof qs!=='undefined'?qs:[]).forEach(function(q){
-   var ws=q.words||(q.w?[q.w]:[]);
-   ws.forEach(function(w){preloadSprite(AUDIO_FILES,AUDIO_OFF[w[0]]);preloadSprite(SENT_FILES,SENT_OFF[w[2]]||SENT_OFF[w[2]+'.'])});
+   (q.words||(q.w?[q.w]:[])).forEach(function(w){
+    if(AUDIO_OFF[w[0]])jobs.push([AUDIO_FILES,AUDIO_OFF[w[0]]]);
+    var s=SENT_OFF[w[2]]||SENT_OFF[w[2]+'.'];if(s)jobs.push([SENT_FILES,s]);
+   });
   });
+  var next=function(){var j=jobs.shift();if(j)loadClip(j[0],j[1]).then(next,next)};
+  next();next();
  }catch(e){}
 }
-/* Unlock audio on the very first touch/click so later (auto) playback is allowed */
+/* One shared element, unlocked inside the first tap so later (async) playback is allowed */
 (function(){
- var done=false;
  function unlock(){
-  if(done)return;done=true;
-  try{if(typeof audio==='function')audio()}catch(e){}
-  try{var a=spriteEl(AUDIO_FILES[0]);a.load()}catch(e){}
+  if(clipUnlocked||!canClip())return;
+  try{
+   clipEl=clipEl||new Audio();
+   if(!clipEl.paused)return;
+   clipEl.src=wavURL(new Float32Array(400),8000);
+   var p=clipEl.play();
+   if(p&&p.then)p.then(function(){clipUnlocked=true},function(e){if(e&&e.name==='AbortError')clipUnlocked=true /* replaced by a real clip in the same tap */});
+   else clipUnlocked=true;
+  }catch(e){}
  }
- document.addEventListener('pointerdown',unlock,true);
- document.addEventListener('touchstart',unlock,true);
+ document.addEventListener('touchend',unlock,true);
  document.addEventListener('click',unlock,true);
 })();
-function playSprite(files,off){
+function waiting(on){
+ var d=document.getElementById('clipwait');
+ if(!on){if(d)d.remove();return}
+ if(d)return;
+ d=document.createElement('div');d.id='clipwait';d.setAttribute('role','status');
+ d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:50;pointer-events:none;background:var(--soft);color:var(--vio);border-radius:999px;padding:8px 16px;font-weight:800;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.14);white-space:nowrap';
+ d.textContent='⏳ جارٍ تحميل الصوت…';
+ document.body.appendChild(d);
+}
+function stopSpeech(){
+ spriteGen++;ttsGen++;
+ clearTimeout(speakTimer);clearTimeout(spriteTimer);
+ waitTimers.forEach(clearTimeout);waitTimers=[];
+ waiting(false);
+ try{if(clipEl)clipEl.pause()}catch(e){}
+ try{if(spriteAu)spriteAu.pause()}catch(e){}
+ try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+}
+/* Fallback for browsers that cannot cut a clip: play the sprite and watch the real position. */
+function playSprite(files,off,started,failed){
  try{
-  var f=files[off[0]],a=spriteEl(f),gen=++spriteGen,retried=false;
-  clearTimeout(spriteTimer);
-  if(spriteAu&&spriteAu!==a){try{spriteAu.pause()}catch(e){}}
+  var f=files[off[0]],a=spriteEl(f),gen=spriteGen,end=off[1]+off[2];
   spriteAu=a;
-  function armStop(){
+  var watch=function(){
    clearTimeout(spriteTimer);
-   spriteTimer=setTimeout(function(){if(gen===spriteGen){try{a.pause()}catch(e){}}},off[2]*1000+120);
-  }
-  function onPlaying(){if(gen===spriteGen)armStop()}
-  a.addEventListener('playing',onPlaying,{once:true});
-  /* Safety net only: never cut the clip while it is still loading.
-     The old code paused after duration+80ms from the tap, so on a slow
-     first load of a chunk the sound was stopped before it ever started
-     and only a second tap (now cached) worked. */
-  spriteTimer=setTimeout(function(){
-   if(gen!==spriteGen)return;
-   if(a.paused&&!a.ended){try{a.pause()}catch(e){}}
-  },Math.max(off[2]*1000+120,12000));
-  try{a.pause()}catch(e){}
-  try{a.currentTime=off[1]}catch(e){}
-  var p;
-  try{p=a.play()}catch(e){p=null}
-  if(p&&p.catch)p.catch(function(err){
-   if(gen!==spriteGen||retried)return;
-   retried=true;
-   /* Retry once the chunk can actually play (first-load / seek race) */
-   var retry=function(){
-    if(gen!==spriteGen)return;
-    try{a.currentTime=off[1]}catch(e){}
-    var p2;try{p2=a.play()}catch(e){p2=null}
-    if(p2&&p2.catch)p2.catch(function(){});
-   };
-   if(a.readyState>=3)retry();
-   else{a.addEventListener('canplay',retry,{once:true});try{a.load()}catch(e){}}
-  });
-  var n=document.getElementById('ttsnote');if(n)n.remove();
+   if(gen!==spriteGen||a.paused)return;
+   var left=end-.02-a.currentTime;
+   if(left<=0&&!a.seeking){a.pause();return}
+   spriteTimer=setTimeout(watch,Math.max(8,Math.min(50,left*1000)));
+  };
+  var onPlaying=function(){a.removeEventListener('playing',onPlaying);if(gen!==spriteGen){return}if(started()===false){a.pause();return}watch()};
+  a.addEventListener('playing',onPlaying);
+  var seekPlay=function(){
+   try{a.currentTime=off[1]}catch(e){}
+   var p=a.play();if(p&&p.catch)p.catch(function(err){if(gen===spriteGen&&err&&err.name!=='AbortError'){a.removeEventListener('playing',onPlaying);failed(err)}});
+  };
+  a.pause();
+  if(a.readyState>=1)seekPlay();
+  else{a.addEventListener('loadedmetadata',function m(){a.removeEventListener('loadedmetadata',m);if(gen===spriteGen)seekPlay()});a.load();var q=a.play();if(q&&q.catch)q.catch(function(){});a.pause()}
   return true;
  }catch(e){return false}
 }
-function speak(t,auto){
- clearTimeout(speakTimer);
- var off=AUDIO_OFF[t];
- if(off&&playSprite(AUDIO_FILES,off))return;
- var soff=SENT_OFF[t]||SENT_OFF[t+'.']||SENT_OFF[t.replace(/\.$/,'')];
- if(soff&&playSprite(SENT_FILES,soff))return;
- var S=window.speechSynthesis;
- if(!S||!window.SpeechSynthesisUtterance)return ttsFail();
+/* Device TTS: fallback only. quiet = the girl clip is still on its way, so don't report failure. */
+function tts(t,auto,quiet,onstart){
+ var S=window.speechSynthesis,gen=++ttsGen;
+ function fail(){if(gen===ttsGen&&!quiet)ttsFail()}
+ if(!S||!window.SpeechSynthesisUtterance)return fail();
  try{
   var vs=S.getVoices(),v=vs.filter(function(x){return /^ko/i.test(x.lang)})[0];
-  if(vs.length&&!v)return ttsFail();
+  if(vs.length&&!v)return fail();
   var u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=.85;if(v)u.voice=v;
-  u.onstart=u.onend=function(){clearTimeout(speakTimer);var n=document.getElementById('ttsnote');if(n)n.remove()};
-  u.onerror=function(e){clearTimeout(speakTimer);if(e.error!=='interrupted'&&e.error!=='canceled'&&!(auto&&e.error==='not-allowed'))ttsFail()};
-  speakTimer=setTimeout(ttsFail,3000);
+  var ok=function(){clearTimeout(speakTimer);var n=document.getElementById('ttsnote');if(n)n.remove()};
+  u.onstart=function(){if(gen!==ttsGen)return;ok();if(onstart)onstart()};
+  u.onend=ok;
+  u.onerror=function(e){clearTimeout(speakTimer);if(e.error!=='interrupted'&&e.error!=='canceled'&&!(auto&&e.error==='not-allowed'))fail()};
+  if(!quiet)speakTimer=setTimeout(fail,3000);
   S.cancel();S.speak(u);
- }catch(e){ttsFail()}
+ }catch(e){fail()}
+}
+function speak(t,auto){
+ stopSpeech();
+ var off=AUDIO_OFF[t],files=AUDIO_FILES;
+ if(!off){off=SENT_OFF[t]||SENT_OFF[t+'.']||SENT_OFF[t.replace(/\.$/,'')];files=SENT_FILES}
+ if(!off)return tts(t,auto,false);
+ var gen=spriteGen,settled=false; /* settled = one voice has won */
+ function live(){return gen===spriteGen&&!settled}
+ function settle(){
+  settled=true;waitTimers.forEach(clearTimeout);waitTimers=[];waiting(false);
+  var n=document.getElementById('ttsnote');if(n)n.remove();
+ }
+ function useTTS(){if(!live())return;settle();try{if(spriteAu)spriteAu.pause()}catch(e){}tts(t,auto,false)}
+ function girlStarts(){ /* false = TTS already took over */
+  if(!live())return false;
+  settle();ttsGen++;clearTimeout(speakTimer);
+  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  return true;
+ }
+ waitTimers.push(setTimeout(function(){if(live())waiting(true)},250));
+ waitTimers.push(setTimeout(function(){ /* slow: speak with TTS, the download carries on */
+  if(live())tts(t,auto,true,function(){if(live()){settle();try{if(spriteAu)spriteAu.pause()}catch(e){}}});
+ },TTS_AFTER));
+ waitTimers.push(setTimeout(useTTS,GIVE_UP_AFTER));
+ function blocked(err){ /* autoplay refused: stay silent for auto-play, as before */
+  if(gen!==spriteGen)return;
+  if(err&&err.name==='NotAllowedError'){settle();if(!auto)tts(t,auto,false);return}
+  settled=false;useTTS();
+ }
+ function sprite(){if(!playSprite(files,off,girlStarts,blocked))useTTS()}
+ if(!canClip())return sprite();
+ loadClip(files,off).then(function(url){
+  if(!live())return;
+  girlStarts();
+  clipEl=clipEl||new Audio();
+  clipEl.src=url;
+  var p=clipEl.play();
+  if(p&&p.catch)p.catch(function(err){if(gen===spriteGen&&err&&err.name!=='AbortError')blocked(err)});
+ },function(e){
+  if(!live())return;
+  if(e&&e.message==='clip-net')useTTS();else sprite();
+ });
 }
 
 /* ---- build a challenge from the words not yet answered correctly ---- */
@@ -450,6 +565,7 @@ function intro(){
  window.scrollTo(0,0);
 }
 function home(){
+ stopSpeech();
  app.classList.remove('intro-mode');
  var lvs='',parts={};
  for(var i=1;i<=5;i++){parts[i]=split(i);
@@ -514,7 +630,7 @@ function lists(tab){
 
 /* ---- play shell ---- */
 function play(){
- clearTimeout(speakTimer);
+ stopSpeech();
  answered=false;
  var q=qs[idx],m=MODES[q.type];
  app.innerHTML=
@@ -695,6 +811,7 @@ var RENDER={
 };
 
 function final(){
+ stopSpeech();
  sfx('win');
  var secs=Math.round((Date.now()-t0)/1000),mm=Math.floor(secs/60),ss=secs%60;
  var acc=Math.round(goodSteps/qs.length*100);

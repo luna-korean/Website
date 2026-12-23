@@ -87,6 +87,7 @@
     var c = navigator.connection;
     if (c) {
       if (c.saveData) return false;
+      if (c.type === 'cellular') return false;
       if (c.effectiveType && /^(slow-2g|2g|3g)$/.test(c.effectiveType)) return false;
     }
     return true;
@@ -116,8 +117,17 @@
     }
   }
 
+  // Never bulk-download on a study page, or on a phone that can't say whether it
+  // is on Wi-Fi or mobile data. Clips still load one by one as they are played.
+  function bulkAllowed() {
+    if (/daily-challenge/.test(location.pathname)) return false;
+    var c = navigator.connection;
+    if (!(c && c.type) && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return false;
+    return true;
+  }
+
   async function run() {
-    if (!connectionOk()) return;
+    if (!bulkAllowed() || !connectionOk()) return;
     try {
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
