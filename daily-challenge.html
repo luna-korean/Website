@@ -252,23 +252,26 @@ function spriteEl(f){
 
 /* ---- girl voice: fetch only the clip's own bytes, cut it to its exact length,
    play it as its own tiny file. The next word is never in what is played. ---- */
-var TTS_AFTER=2500, GIVE_UP_AFTER=15000, MP3_SKIP=1105 /* LAME delay 576 + decoder 529 */;
+var REQUEST_LIMIT=15000 /* one request; then one retry */, SPRITE_LIMIT=20000, MP3_SKIP=1105 /* LAME delay 576 + decoder 529 */;
+var CLIP_STORE='luna-clips-v1', CLIP_STORE_MAX=300;
 var clipEl=null,clipUnlocked=false,clipCache=new Map(),ttsGen=0,waitTimers=[];
+var tappedKey=null,preQueue=[],preBusy=false;
 function clipLayout(f){ /* [first audio byte, bytes per frame, sample rate, 3rd header byte] */
  if(f==='challenge-audio.mp3')return [237,192,24000,0x84];
  if(f==='challenge-sentence-audio.mp3')return [237,144,24000,0x64];
  return [227,72*32000/22050,22050,0x40];
 }
 function canClip(){return !!(window.fetch&&window.Blob&&window.URL&&URL.createObjectURL&&(window.OfflineAudioContext||window.webkitOfflineAudioContext))}
-function wavURL(s,sr){
+function wavBlob(s,sr){
  var n=s.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
  function str(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
  str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
  var fin=Math.round(sr*.002),fout=Math.round(sr*.004);
  for(var i=0;i<n;i++){var g=Math.min(1,i/fin,(n-1-i)/fout),x=Math.max(-1,Math.min(1,s[i]*g));v.setInt16(44+i*2,x*32767,true)}
- return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+ return new Blob([b],{type:'audio/wav'});
 }
+function wavURL(s,sr){return URL.createObjectURL(wavBlob(s,sr))}
 function decodeBytes(ab,sr){
  var C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
  return new Promise(function(res,rej){var p=new C(1,1,sr).decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});
@@ -290,41 +293,89 @@ function cutClip(buf,base,f,off){
   var pcm=d.getChannelData(0),trimmed=frames*576-pcm.length;
   var pos=Math.round(off[1]*sr)+MP3_SKIP-k*576-trimmed,len=Math.round(off[2]*sr);
   if(pos<0||pos+len>pcm.length)throw new Error('clip-range');
-  return wavURL(pcm.subarray(pos,pos+len),sr);
+  return wavBlob(pcm.subarray(pos,pos+len),sr);
  });
 }
-function loadClip(files,off){
- var f=files[off[0]],key=f+':'+off[1],hit=clipCache.get(key);
- if(hit)return hit;
+/* Finished clips are kept on the phone, so a repeat needs no network at all. */
+function storeKey(key){return new URL('__clip__?k='+encodeURIComponent(key),location.href).href}
+function storeGet(key){
+ if(!window.caches)return Promise.resolve(null);
+ return caches.open(CLIP_STORE).then(function(c){return c.match(storeKey(key))}).then(function(r){return r?r.blob():null}).catch(function(){return null});
+}
+function storePut(key,blob){
+ if(!window.caches)return;
+ caches.open(CLIP_STORE).then(function(c){
+  return c.put(storeKey(key),new Response(blob,{headers:{'Content-Type':'audio/wav'}})).then(function(){return c.keys()}).then(function(ks){
+   return Promise.all(ks.slice(0,Math.max(0,ks.length-CLIP_STORE_MAX)).map(function(k){return c.delete(k)}));
+  });
+ }).catch(function(){});
+}
+/* One network attempt. Errors: clip-timeout, clip-net, clip-cancel. */
+function fetchBytes(f,from,to,job){
+ if(job.cancelled)return Promise.reject(new Error('clip-cancel'));
+ var ac=window.AbortController?new AbortController():null,timedOut=false;
+ job.ac=ac;
+ var limit;
+ var timer=new Promise(function(_,rej){limit=setTimeout(function(){timedOut=true;if(ac)ac.abort();rej(new Error('clip-timeout'))},REQUEST_LIMIT)});
+ var get=fetch(f,{headers:{Range:'bytes='+from+'-'+to},signal:ac?ac.signal:undefined,priority:job.low?'low':'high'}).then(function(res){
+  if(res.status!==206&&res.status!==200)throw new Error('clip-net');
+  return res.arrayBuffer().then(function(b){return res.status===200?b.slice(from,to+1):b /* server ignored Range */});
+ });
+ return Promise.race([get,timer]).then(function(b){clearTimeout(limit);return b},function(){
+  clearTimeout(limit);
+  throw new Error(job.cancelled?'clip-cancel':timedOut?'clip-timeout':'clip-net');
+ });
+}
+function loadClip(files,off,low){
+ var f=files[off[0]],key=f+':'+off[1]+':'+off[2],job=clipCache.get(key);
+ if(job){if(!low)job.low=false;return job.p}
+ job={low:!!low,cancelled:false,done:false,ac:null};
  var L=clipLayout(f),a=L[0],bpf=L[1],sr=L[2];
  var r0=Math.round(off[1]*sr)+MP3_SKIP,n=Math.round(off[2]*sr);
  var from=Math.floor(a+Math.max(0,Math.floor(r0/576)-12)*bpf)-2, to=Math.ceil(a+(Math.ceil((r0+n)/576)+3)*bpf)+2;
- var ac=window.AbortController?new AbortController():null, kill=ac?setTimeout(function(){ac.abort()},30000):null; /* a hung request must not stick */
- var p=fetch(f,{headers:{Range:'bytes='+from+'-'+to},signal:ac?ac.signal:undefined}).then(function(res){
-  if(res.status!==206&&res.status!==200)throw new Error('clip-net');
-  return res.arrayBuffer().then(function(b){
-   if(res.status===200)b=b.slice(from,to+1); /* server ignored Range */
-   clearTimeout(kill);
-   return cutClip(b,from,f,off);
-  },function(){throw new Error('clip-net')});
- },function(){throw new Error('clip-net')});
- clipCache.set(key,p);
- p.catch(function(){clipCache.delete(key)});
- if(clipCache.size>80){var old=clipCache.keys().next().value,q=clipCache.get(old);clipCache.delete(old);q.then(function(url){if(!clipEl||clipEl.src!==url)URL.revokeObjectURL(url)},function(){})}
- return p;
+ function net(){return fetchBytes(f,from,to,job).then(function(b){return cutClip(b,from,f,off)})}
+ job.p=storeGet(key).then(function(saved){
+  if(saved)return saved;
+  return net().catch(function(e){
+   if(job.low||(e.message!=='clip-net'&&e.message!=='clip-timeout'))throw e;
+   return net(); /* a tapped clip gets one retry */
+  }).then(function(blob){storePut(key,blob);return blob});
+ }).then(function(blob){job.done=true;job.url=URL.createObjectURL(blob);return job.url});
+ clipCache.set(key,job);
+ job.p.catch(function(){if(clipCache.get(key)===job)clipCache.delete(key)});
+ if(clipCache.size>80){var old=clipCache.keys().next().value,q=clipCache.get(old);clipCache.delete(old);if(q.url&&(!clipEl||clipEl.src!==q.url))URL.revokeObjectURL(q.url)}
+ return job.p;
 }
-function preloadChallengeAudio(){
+/* Stop every unfinished download except the ones named in keep. */
+function cancelLoads(keep){
+ clipCache.forEach(function(job,key){
+  if(job.done||keep[key])return;
+  job.cancelled=true;if(job.ac)job.ac.abort();clipCache.delete(key);
+ });
+}
+function clipKey(files,off){return files[off[0]]+':'+off[1]+':'+off[2]}
+/* Preload: this step and the next one only, one at a time, never while a tapped clip is loading. */
+function preloadPump(){
+ if(preBusy||tappedKey||!preQueue.length)return;
+ var j=preQueue.shift(),key=clipKey(j[0],j[1]);preBusy=true;
+ var next=function(){preBusy=false;preloadPump()};
+ loadClip(j[0],j[1],true).then(next,function(e){if(e&&e.message==='clip-cancel'&&tappedKey)preQueue.unshift(j);next()});
+}
+function preloadStep(){
  try{
   var c=navigator.connection;if(!canClip()||(c&&c.saveData))return;
-  var jobs=[];
-  (typeof qs!=='undefined'?qs:[]).forEach(function(q){
+  var jobs=[],keep={};
+  [qs[idx],qs[idx+1]].forEach(function(q){
+   if(!q)return;
    (q.words||(q.w?[q.w]:[])).forEach(function(w){
     if(AUDIO_OFF[w[0]])jobs.push([AUDIO_FILES,AUDIO_OFF[w[0]]]);
-    var s=SENT_OFF[w[2]]||SENT_OFF[w[2]+'.'];if(s)jobs.push([SENT_FILES,s]);
+    var s=q.type==='cloze'&&(SENT_OFF[w[2]]||SENT_OFF[w[2]+'.']);if(s)jobs.push([SENT_FILES,s]);
    });
   });
-  var next=function(){var j=jobs.shift();if(j)loadClip(j[0],j[1]).then(next,next)};
-  next();next();
+  jobs.forEach(function(j){keep[clipKey(j[0],j[1])]=1});
+  if(tappedKey)keep[tappedKey]=1;
+  cancelLoads(keep);
+  preQueue=jobs;preloadPump();
  }catch(e){}
 }
 /* One shared element, unlocked inside the first tap so later (async) playback is allowed */
@@ -352,11 +403,13 @@ function waiting(on){
  d.textContent='⏳ جارٍ تحميل الصوت…';
  document.body.appendChild(d);
 }
+function slowNote(){var d=document.getElementById('clipwait');if(d)d.textContent='⏳ الشبكة بطيئة… الصوت في الطريق'}
 function stopSpeech(){
  spriteGen++;ttsGen++;
  clearTimeout(speakTimer);clearTimeout(spriteTimer);
  waitTimers.forEach(clearTimeout);waitTimers=[];
  waiting(false);
+ tappedKey=null;
  try{if(clipEl)clipEl.pause()}catch(e){}
  try{if(spriteAu)spriteAu.pause()}catch(e){}
  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
@@ -385,20 +438,18 @@ function playSprite(files,off,started,failed){
   return true;
  }catch(e){return false}
 }
-/* Device TTS: fallback only. quiet = the girl clip is still on its way, so don't report failure. */
-function tts(t,auto,quiet,onstart){
+/* Device TTS: only when there is no recording or the recording truly cannot be loaded. */
+function tts(t,auto){
  var S=window.speechSynthesis,gen=++ttsGen;
- function fail(){if(gen===ttsGen&&!quiet)ttsFail()}
+ function fail(){if(gen===ttsGen)ttsFail()}
  if(!S||!window.SpeechSynthesisUtterance)return fail();
  try{
   var vs=S.getVoices(),v=vs.filter(function(x){return /^ko/i.test(x.lang)})[0];
   if(vs.length&&!v)return fail();
   var u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=.85;if(v)u.voice=v;
-  var ok=function(){clearTimeout(speakTimer);var n=document.getElementById('ttsnote');if(n)n.remove()};
-  u.onstart=function(){if(gen!==ttsGen)return;ok();if(onstart)onstart()};
-  u.onend=ok;
+  u.onstart=u.onend=function(){clearTimeout(speakTimer);var n=document.getElementById('ttsnote');if(n)n.remove()};
   u.onerror=function(e){clearTimeout(speakTimer);if(e.error!=='interrupted'&&e.error!=='canceled'&&!(auto&&e.error==='not-allowed'))fail()};
-  if(!quiet)speakTimer=setTimeout(fail,3000);
+  speakTimer=setTimeout(fail,3000);
   S.cancel();S.speak(u);
  }catch(e){fail()}
 }
@@ -406,33 +457,33 @@ function speak(t,auto){
  stopSpeech();
  var off=AUDIO_OFF[t],files=AUDIO_FILES;
  if(!off){off=SENT_OFF[t]||SENT_OFF[t+'.']||SENT_OFF[t.replace(/\.$/,'')];files=SENT_FILES}
- if(!off)return tts(t,auto,false);
- var gen=spriteGen,settled=false; /* settled = one voice has won */
+ if(!off)return tts(t,auto);
+ var gen=spriteGen,settled=false; /* settled = girl voice started or truly failed */
  function live(){return gen===spriteGen&&!settled}
+ function free(){if(gen===spriteGen&&tappedKey){tappedKey=null;preloadPump()}}
  function settle(){
   settled=true;waitTimers.forEach(clearTimeout);waitTimers=[];waiting(false);
   var n=document.getElementById('ttsnote');if(n)n.remove();
  }
- function useTTS(){if(!live())return;settle();try{if(spriteAu)spriteAu.pause()}catch(e){}tts(t,auto,false)}
- function girlStarts(){ /* false = TTS already took over */
-  if(!live())return false;
-  settle();ttsGen++;clearTimeout(speakTimer);
-  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
-  return true;
- }
- waitTimers.push(setTimeout(function(){if(live())waiting(true)},250));
- waitTimers.push(setTimeout(function(){ /* slow: speak with TTS, the download carries on */
-  if(live())tts(t,auto,true,function(){if(live()){settle();try{if(spriteAu)spriteAu.pause()}catch(e){}}});
- },TTS_AFTER));
- waitTimers.push(setTimeout(useTTS,GIVE_UP_AFTER));
+ function useTTS(){if(gen!==spriteGen)return;settle();try{if(spriteAu)spriteAu.pause()}catch(e){}free();tts(t,auto)}
+ function girlStarts(){if(!live())return false;settle();free();return true}
  function blocked(err){ /* autoplay refused: stay silent for auto-play, as before */
   if(gen!==spriteGen)return;
-  if(err&&err.name==='NotAllowedError'){settle();if(!auto)tts(t,auto,false);return}
-  settled=false;useTTS();
+  if(err&&err.name==='NotAllowedError'){settle();free();if(!auto)tts(t,auto);return}
+  useTTS();
  }
- function sprite(){if(!playSprite(files,off,girlStarts,blocked))useTTS()}
+ function sprite(){
+  if(!live())return;
+  waitTimers.push(setTimeout(function(){if(live())useTTS()},SPRITE_LIMIT));
+  if(!playSprite(files,off,girlStarts,blocked))return useTTS();
+  if(spriteAu)spriteAu.onerror=function(){delete spritePool[files[off[0]]];if(live())useTTS()};
+ }
+ waitTimers.push(setTimeout(function(){if(live())waiting(true)},250));
+ waitTimers.push(setTimeout(function(){if(live())slowNote()},8000));
  if(!canClip())return sprite();
- loadClip(files,off).then(function(url){
+ /* the tapped clip goes first: drop every other download */
+ var key=clipKey(files,off),keep={};keep[key]=1;tappedKey=key;cancelLoads(keep);
+ loadClip(files,off,false).then(function(url){
   if(!live())return;
   girlStarts();
   clipEl=clipEl||new Audio();
@@ -441,7 +492,7 @@ function speak(t,auto){
   if(p&&p.catch)p.catch(function(err){if(gen===spriteGen&&err&&err.name!=='AbortError')blocked(err)});
  },function(e){
   if(!live())return;
-  if(e&&e.message==='clip-net')useTTS();else sprite();
+  if(e&&e.message==='clip-timeout')useTTS();else sprite();
  });
 }
 
@@ -500,7 +551,6 @@ function build(lv){
 function maxPoints(){return qs.reduce(function(n,q){return n+(q.type==='match'?50:10)},0)}
 function wordCount(){return qs.reduce(function(n,q){return n+(q.words?q.words.length:1)},0)}
 function startChallenge(){
- preloadChallengeAudio();
  qlv=level;idx=0;xp=0;goodSteps=0;mistakes=[];t0=Date.now();
  qs.length?play():home();
 }
@@ -631,6 +681,7 @@ function lists(tab){
 /* ---- play shell ---- */
 function play(){
  stopSpeech();
+ setTimeout(preloadStep,0);
  answered=false;
  var q=qs[idx],m=MODES[q.type];
  app.innerHTML=
