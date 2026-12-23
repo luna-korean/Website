@@ -5159,5 +5159,37 @@ function start(){if(adBusy()){setTimeout(start,5000);return;}mount('home','home-
 function afterLoad(){(window.requestIdleCallback||function(f){setTimeout(f,2000);})(start,{timeout:4000});}
 document.readyState==='complete'?afterLoad():addEventListener('load',afterLoad,{once:true});
 }catch(e){}})();</script>
+<!-- Luna story-end native ad. Kill switch: LUNA_END_AD=false -->
+<script>(function(){try{
+var LUNA_END_AD=true,ZONE='b5aa606c-b35a-4bc5-be79-5264cdc66b61',FREE=2,GAP=3600000,DELAY=1800,KEY='luna-end-ad-v1';
+var done=window.completeStoryAndGoBack;if(!LUNA_END_AD||typeof done!=='function')return;
+var slot=null;
+function read(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));return true}catch(e){return false}}
+function busy(){return Array.prototype.some.call(document.querySelectorAll('audio'),function(a){return !a.paused&&!a.ended})||!!document.querySelector('.nx-ov,.story-page[style*="block"]')||!!(window.speechSynthesis&&speechSynthesis.speaking)}
+function show(){
+  var host=document.getElementById('stories-screen');
+  if(slot||!host||!host.offsetParent||!navigator.onLine||busy())return;
+  slot=document.createElement('div');slot.className='ad-slot';slot.id='luna-end-ad';
+  slot.innerHTML='<div class="ad-label">إعلان</div><div class="ad-box"><div data-mndazid="'+ZONE+'"></div></div>';
+  host.insertBefore(slot,host.firstChild);
+  var d=slot.querySelector('[data-mndazid]');
+  if(window.ResizeObserver)new ResizeObserver(function(){
+    var filled=d.isConnected&&d.offsetHeight>=40;slot.classList.toggle('is-filled',filled);
+    if(filled){var s=read();s.last=Date.now();save(s)}
+  }).observe(d);
+  if(!document.querySelector('script[src="https://ss.hokmnd.com/native.js"]')){
+    var j=document.createElement('script');j.async=true;j.src='https://ss.hokmnd.com/native.js';
+    j.onerror=function(){slot.remove()};document.body.appendChild(j);
+  }
+}
+window.completeStoryAndGoBack=function(){
+  var result=done.apply(this,arguments);
+  try{var s=read();s.n=(s.n||0)+1;
+    if(save(s)&&s.n>FREE&&!(s.last&&Date.now()-s.last<GAP))setTimeout(show,DELAY);
+  }catch(e){}
+  return result;
+};
+}catch(e){}})();</script>
 </body>
 </html>
