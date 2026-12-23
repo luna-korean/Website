@@ -13,6 +13,14 @@
   var MAXQ = 500;
   var MAXAGE = 30 * 24 * 3600 * 1000; // keep queued events up to 30 days
 
+  // Inside a Luna page's frame: let the parent record it, so there is only one queue and one sender.
+  try {
+    if (window.parent !== window && window.parent.lunaGAView) {
+      window.parent.lunaGAView(CFG.location || location.href.split('#')[0], CFG.title || document.title);
+      return;
+    }
+  } catch (e) {}
+
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
@@ -103,6 +111,9 @@
       setTimeout(function () { next(false); }, 3500); // no callback = keep for retry
     });
   }
+
+  // Views of screens that do not load their own page (home sections and stories).
+  window.lunaGAView = function (url, title) { enqueue('page_view', { page_title: title, page_location: url }); };
 
   // ---- what we record: open + time used ----
   var startedAt = Date.now(), visibleSince = document.hidden ? null : Date.now(), engaged = 0;

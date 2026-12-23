@@ -1200,5 +1200,6 @@ var _slangAu=null,_slangTimer=null;
 var _origPlayPronunciation=playPronunciation;
 playPronunciation=function(id,text){var o=SLANG_OFF[text];if(o){stopAllAudio();var btn=document.getElementById('pronounceBtn'+id);if(btn)btn.classList.add('playing');appState.currentPlayingId=id;try{if(!_slangAu)_slangAu=new Audio('slang-audio.mp3');_slangAu.pause();_slangAu.currentTime=o[0];clearTimeout(_slangTimer);var _stopSlang=function(){_slangAu.pause();if(btn)btn.classList.remove('playing');appState.currentPlayingId=null;};_slangAu.onplaying=function(){clearTimeout(_slangTimer);_slangTimer=setTimeout(_stopSlang,o[1]*1000+80);};_slangAu.play().catch(function(){});return}catch(e){}}return _origPlayPronunciation(id,text);};
 </script>
+<script>window.LUNA_GA={id:"G-HXDL0DSDGH",app:"site"};</script><script src="ga-offline.js" defer></script>
 </body>
 </html>

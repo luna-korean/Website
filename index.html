@@ -4996,7 +4996,7 @@ window.getStoryTitle = function (idx) {
   var _list=window.switchToStoriesList;
   window.switchToStoriesList=function(){body.classList.remove('in-story');_list();sync('stories')};
   var _story=window.openStoryDetails;
-  window.openStoryDetails=function(i){_story(i);body.classList.add('in-story')};
+  window.openStoryDetails=function(i){_story(i);body.classList.add('in-story');if(window.lunaGAView)window.lunaGAView('https://luna-korean.github.io/Website/story/'+i,'قصة '+i)};
   window.addEventListener('pageshow',function(){var g=document.getElementById('nxGo');g&&g.classList.remove('press')});
   /* الأقسام: تُجلب من موقعك المنشور (نفس النطاق) وتُعرض هنا، ومع فشل الجلب ننتقل إلى الرابط المطلق */
   var SITE='https://luna-korean.github.io/Website/';
@@ -5052,6 +5052,7 @@ window.getStoryTitle = function (idx) {
     else{
       fr.addEventListener('load',function(){dedupeBack(fr);ld.style.display='none';if(++loads>1&&leaveCloses)closeSection()});
       if(inline)fr.srcdoc=inline;else fr.src=(remote?SITE:'')+page;
+      if(inline&&window.lunaGAView)window.lunaGAView('https://luna-korean.github.io/Website/'+page,title);
     }
     document.body.appendChild(ov);document.documentElement.style.overflow='hidden';
     if(!had)try{history.pushState({nxOv:1},'')}catch(e){}
