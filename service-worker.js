@@ -22,7 +22,7 @@ try {
 // removed the delayed (6s) duplicate full download on Range miss.
 // ============================================================
 
-const CACHE_NAME = 'korean-app-v53';
+const CACHE_NAME = 'korean-app-v54';
 const AUDIO_CACHE = 'luna-audio-v1';
 const BASE = '/Website/';
 
@@ -31,6 +31,7 @@ const LOCAL_ASSETS = [
   BASE + 'daily-challenge.html',
   BASE + 'sync.html',
   BASE + 'offline-audio.js',
+  BASE + 'luna-interstitial.js',
   BASE + 'ga-offline.js',
   BASE + 'manifest.json',
   BASE + 'offline.html',
